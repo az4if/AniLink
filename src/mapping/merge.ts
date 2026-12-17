@@ -1,4 +1,4 @@
-import { arrayContains, eq, or, type InferSelectModel } from 'drizzle-orm';
+import { arrayContains, eq, or, sql, type InferSelectModel } from 'drizzle-orm';
 import { db, schema } from '../db/index.js';
 import { reverseResolveRegular, type Provider } from './resolver.js';
 import { buildMappingResponse } from './response.js';
@@ -9,6 +9,9 @@ import type { AniZipData, AniZipEpisode } from './ani-zip-client.js';
 import type { AniListMedia } from './anilist-client.js';
 import { uniqueArtworks } from './artworks.js';
 import { buildTrailers } from './trailers.js';
+import { hashData } from './data-hash.js';
+import { applyJikan, generatePlaceholders, summariseEpisodesSource, type JikanData, type JikanEpisode } from './episode-fill.js';
+import { Config } from '../config.js';
 import { fillEpisodeImages, type EpisodeImageCandidate, type EpisodeImageSource } from './episode-images.js';
 
 type MappingDbRow = InferSelectModel<typeof schema.mapping>;
@@ -52,6 +55,21 @@ export type MergedEpisode = {
   rating?: number | null;
   summary?: string | null;
   airedUtc?: string | null;
+  /**
+   * MyAnimeList's filler / recap marks (via jikan-edge). `true` = marked on MAL.
+   * `false` = NOT marked, which is not the same as confirmed canon: MAL cannot
+   * tell "canon" from "nobody annotated this". `null` = no Jikan data for it.
+   */
+  filler?: boolean | null;
+  recap?: boolean | null;
+  /** Where the whole record came from when it is not plain provider data. */
+  source?: 'jikan' | 'generated';
+  /** Placeholder made from the episode total; carries no image or description of its own. */
+  synthetic?: boolean;
+  /** `aired` is a guess from the title's start/end dates, not a real air date. */
+  airedEstimated?: boolean;
+  /** Fields of a provider episode that were blank and filled from another provider. */
+  filled?: { title?: 'jikan'; overview?: 'jikan'; aired?: 'jikan' };
 };
 
 /**
@@ -244,12 +262,16 @@ async function cacheFor(row: MappingDbRow) {
   const anilist = row.anilistId
     ? await db.query.anilistCache.findFirst({ where: eq(schema.anilistCache.anilistId, row.anilistId) })
     : undefined;
+  const jikan = row.malId
+    ? await db.query.jikanCache.findFirst({ where: eq(schema.jikanCache.malId, row.malId) })
+    : undefined;
   const segments = await db.query.animeSegment.findMany({ where: eq(schema.animeSegment.anidbId, row.anidbId) });
   return {
     tvdb: (tvdb?.rawData ?? null) as TvdbSeriesData | null,
     tmdb: tmdb.filter((entry): entry is NonNullable<typeof entry> => Boolean(entry?.rawData)).map((entry) => entry.rawData as TmdbData),
     aniZip: (aniZip?.apiData ?? null) as AniZipData | null,
     anilist: (anilist?.rawData ?? null) as AniListMedia | null,
+    jikan: jikan ? ({ episodes: (jikan.rawData as { episodes?: JikanEpisode[] }).episodes ?? [], complete: jikan.complete } satisfies JikanData) : null,
     segments
   };
 }
@@ -287,12 +309,28 @@ export async function remergeAnime(anidbId: number, freshTvdb?: TvdbSeriesData):
   );
   const episodeCountBeforeCap = enrichEpisodes(limitToAiredProgress(row, providerEpisodes), aniZip);
   const expectedEpisodeCount = anilist?.episodes ?? null;
-  const episodes = capToExpectedEpisodeCount(expectedEpisodeCount, episodeCountBeforeCap);
+  const capped = capToExpectedEpisodeCount(expectedEpisodeCount, episodeCountBeforeCap);
+  const finished = anilist?.status === 'FINISHED';
+  // 1) Jikan: filler/recap flags for everything it lists; blanks and missing
+  //    numbers only for FINISHED titles (an airing show must not run ahead of its feed).
+  const withJikan = applyJikan(capped, cached.jikan, { expectedCount: expectedEpisodeCount, fillContent: finished && Config.episodes.fillFromJikan });
+  // 2) placeholders for whatever is still missing, FINISHED only and off unless enabled.
+  const episodes = generatePlaceholders(withJikan, {
+    enabled: Config.episodes.placeholders,
+    status: anilist?.status ?? null,
+    format: anilist?.format ?? null,
+    expectedCount: expectedEpisodeCount,
+    startDate: (anilist?.raw as { startDate?: unknown } | undefined)?.startDate ?? null,
+    endDate: (anilist?.raw as { endDate?: unknown } | undefined)?.endDate ?? null
+  });
+  // Validation counts REAL episodes only: a list padded with placeholders must
+  // still read as 'partial', otherwise the filler would hide the very gap it covers.
+  const realEpisodeCount = episodes.filter((episode) => !episode.synthetic).length;
   const episodeCountStatus = expectedEpisodeCount === null
     ? 'unknown'
-    : episodes.length === expectedEpisodeCount
+    : realEpisodeCount === expectedEpisodeCount
       ? 'match'
-      : episodes.length < expectedEpisodeCount
+      : realEpisodeCount < expectedEpisodeCount
         ? 'partial'
         : 'provider-extra';
   const relatedSpecials = cached.segments
@@ -314,6 +352,7 @@ export async function remergeAnime(anidbId: number, freshTvdb?: TvdbSeriesData):
     description: primary?.overview ?? null,
     image: primary?.image ?? fallbackImage,
     episodes,
+    episodesSource: summariseEpisodesSource(episodes),
     episodeCount: row.airing && row.episodeProgress !== null ? Math.min(aniZip?.episodeCount ?? row.episodeProgress, row.episodeProgress) : aniZip?.episodeCount ?? null,
     specialCount: aniZip?.specialCount ?? null,
     artworks: uniqueArtworks([...(tvdb?.artworks ?? []), ...cached.tmdb.flatMap((entry) => entry.artworks ?? []), ...(aniZip?.artworks ?? [])]),
@@ -332,7 +371,7 @@ export async function remergeAnime(anidbId: number, freshTvdb?: TvdbSeriesData):
           nextAiringEpisode: anilist.nextAiringEpisode,
           siteUrl: anilist.siteUrl,
           relations: anilist.relations,
-          validation: { expectedEpisodeCount, indexedEpisodeCount: episodes.length, episodeCountStatus }
+          validation: { expectedEpisodeCount, indexedEpisodeCount: realEpisodeCount, generatedEpisodeCount: episodes.length - realEpisodeCount, episodeCountStatus }
         }
       : null,
     relatedSpecials,
@@ -350,12 +389,25 @@ export async function remergeAnime(anidbId: number, freshTvdb?: TvdbSeriesData):
     }
   };
 
+  // `updated_at` moves on every re-merge; `changed_at` only when `data` really
+  // changed (hash differs), which is what incremental readers poll on.
+  const now = new Date();
+  const dataHash = hashData(data);
   await db
     .insert(schema.anime)
-    .values({ anidbId: row.anidbId, anilistId: row.anilistId, malId: row.malId, tvdbId: row.tvdbId, data, updatedAt: new Date() })
+    .values({ anidbId: row.anidbId, anilistId: row.anilistId, malId: row.malId, tvdbId: row.tvdbId, data, dataHash, updatedAt: now, changedAt: now })
     .onConflictDoUpdate({
       target: schema.anime.anidbId,
-      set: { anilistId: row.anilistId, malId: row.malId, tvdbId: row.tvdbId, data, updatedAt: new Date() }
+      set: {
+        anilistId: row.anilistId,
+        malId: row.malId,
+        tvdbId: row.tvdbId,
+        data,
+        dataHash,
+        updatedAt: now,
+        // Qualified on purpose: unqualified names are ambiguous against `excluded` in ON CONFLICT.
+        changedAt: sql.raw('CASE WHEN anime.data_hash IS DISTINCT FROM excluded.data_hash THEN excluded.changed_at ELSE anime.changed_at END')
+      }
     });
 }
 

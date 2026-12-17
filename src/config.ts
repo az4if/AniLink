@@ -43,6 +43,21 @@ export const Config = {
     apiUrl: process.env.ANILIST_API_URL ?? 'https://graphql.anilist.co'
   },
 
+  // jikan-edge: MyAnimeList episode lists (filler/recap flags and gap-fill data),
+  // keyed by MAL id. A hosted Jikan-compatible Worker, not the original Jikan.
+  jikan: {
+    baseUrl: process.env.JIKAN_API_URL ?? 'https://jikan.lucashdo.com'
+  },
+
+  episodes: {
+    // Fill blank fields / missing numbers of FINISHED titles from the Jikan cache.
+    // Harmless while the cache is empty.
+    fillFromJikan: (process.env.EPISODES_FILL_FROM_JIKAN ?? 'true').toLowerCase() === 'true',
+    // Generate placeholder episodes (synthetic: true) for what no provider has.
+    // Off by default: it changes the output of every finished title it applies to.
+    placeholders: (process.env.GENERATE_PLACEHOLDER_EPISODES ?? 'false').toLowerCase() === 'true'
+  },
+
   // Delay after each single "ask this provider for one anime's episode
   // data, get the response, index it" step, before moving to the next id.
   // Shared by the TVDB and TMDB per-id provider loops. See

@@ -150,7 +150,32 @@ export const anime = pgTable('anime', {
   malId: integer('mal_id'),
   tvdbId: integer('tvdb_id'),
   data: jsonb('data'),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  /**
+   * sha256 of `data` as last written. `updatedAt` moves on every re-merge, even
+   * when nothing in `data` changed; `changedAt` moves only when this hash does,
+   * so a downstream reader (Orinku) can poll "what changed since X" cheaply.
+   */
+  dataHash: text('data_hash'),
+  changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow()
+}, (table) => ({
+  changedIdx: index('anime_changed_idx').on(table.changedAt, table.anidbId)
+}));
+
+/**
+ * Per-episode flags and gap-fill data from jikan-edge (MyAnimeList episode
+ * lists), keyed by MAL id. `rawData` is { episodes: JikanEpisode[], ... } with
+ * every page already fetched; `complete` is false while pages are missing so a
+ * partial list is never mistaken for the whole show.
+ */
+export const jikanCache = pgTable('jikan_cache', {
+  malId: integer('mal_id').primaryKey(),
+  rawData: jsonb('raw_data').notNull(),
+  complete: boolean('complete').notNull().default(false),
+  pageCount: integer('page_count').notNull().default(0),
+  episodeCount: integer('episode_count').notNull().default(0),
+  stale: boolean('stale').notNull().default(false),
+  fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow()
 });
 
 /** Resumable cursor state, so a job that gets interrupted (redeploy, crash, sleep) picks up where it left off. */

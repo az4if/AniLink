@@ -1,3 +1,8 @@
+# fly.toml app configuration file generated for anilink on 2026-12-11T01:10:16Z
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
+
 app = 'anilink'
 primary_region = 'sin'
 
@@ -9,7 +14,7 @@ primary_region = 'sin'
 [http_service]
   internal_port = 3000
   force_https = true
-  auto_stop_machines = 'off'
+  auto_stop_machines = false
   auto_start_machines = true
   min_machines_running = 1
   processes = ['app']
@@ -17,3 +22,11 @@ primary_region = 'sin'
 [[vm]]
   size = 'shared-cpu-2x'
   memory = '1gb'
+
+[[vm]]
+  size = 'shared-cpu-1x'
+  memory = '1gb'
+  cpu_kind = 'shared'
+  cpus = 1
+  memory_mb = 1024
+  processes = ['app']

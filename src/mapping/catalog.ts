@@ -162,6 +162,7 @@ export function buildCatalogResponse(entry: CatalogRecord) {
     artworks: [] as unknown[],
     anilist: null as unknown,
     relatedSpecials: [] as unknown[],
+    trailers: [] as unknown[],
     providers: { tvdb: null, tmdb: null, aniZip: null, anilist: null },
     updatedAt: entry.updatedAt ?? null
   };

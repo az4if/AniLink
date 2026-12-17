@@ -203,7 +203,10 @@ finishes for a given title, `description`/`image`/`episodes` are `null`/
     "relations": [],
     "validation": { "expectedEpisodeCount": 26, "indexedEpisodeCount": 26, "episodeCountStatus": "match" }
   },
-  "relatedSpecials": []
+  "relatedSpecials": [],
+  "trailers": [
+    { "source": "anilist", "scope": "entry", "site": "youtube", "id": "...", "url": "https://www.youtube.com/watch?v=...", "thumbnail": "...", "name": null, "type": null, "language": null }
+  ]
 }
 ```
 
@@ -222,6 +225,13 @@ always comes from one provider, but if that provider has no thumbnail for an
 episode, the same episode number's thumbnail from the next provider is used
 (order: tvdb, tmdb, ani-zip). If nobody has one, both fields are `null` --
 nothing is invented.
+
+`trailers` holds links (not video files) from AniList, TMDB and TVDB, best
+first. `scope` is `entry` (AniList's own, or the mapped TMDB movie), `season`
+(the TMDB season this title's episodes are in) or `series` (the whole series,
+which on a later season may be an earlier season's trailer). TMDB trailers
+need a cached TMDB record; the unified provider pass fetches TMDB only for
+titles without a TVDB id, so run `POST /indexer/tmdb/full` to cover the rest.
 
 Responses are compressed with Brotli when the client sends
 `Accept-Encoding: br`, otherwise gzip (see `COMPRESSION` below).

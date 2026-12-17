@@ -80,6 +80,7 @@ check('response shapes ids/type/title/airing correctly, nulls image/description/
   artworks: [],
   anilist: null,
   relatedSpecials: [],
+  trailers: [],
   providers: { tvdb: null, tmdb: null, aniZip: null, anilist: null },
   updatedAt: cowboyBebopRow.updatedAt
 });

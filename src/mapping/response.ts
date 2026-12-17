@@ -48,6 +48,7 @@ export function buildMappingResponse(row: MappingDbRow) {
     artworks: [] as unknown[],
     anilist: null as unknown,
     relatedSpecials: [] as unknown[],
+    trailers: [] as unknown[],
     providers: { tvdb: null, tmdb: null, aniZip: null, anilist: null },
     updatedAt: row.updatedAt
   };

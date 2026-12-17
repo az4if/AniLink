@@ -8,6 +8,7 @@ import type { TmdbData, TmdbEpisode } from './tmdb-client.js';
 import type { AniZipData, AniZipEpisode } from './ani-zip-client.js';
 import type { AniListMedia } from './anilist-client.js';
 import { uniqueArtworks } from './artworks.js';
+import { buildTrailers } from './trailers.js';
 import { fillEpisodeImages, type EpisodeImageCandidate, type EpisodeImageSource } from './episode-images.js';
 
 type MappingDbRow = InferSelectModel<typeof schema.mapping>;
@@ -217,6 +218,19 @@ export function buildTmdbEpisodes(row: MappingRow, episodes: TmdbEpisode[]): Mer
   return out.sort((a, b) => a.number - b.number);
 }
 
+/**
+ * The one TMDB season holding all of this title's episodes, else null. Uses the
+ * episode mapping when it resolves any, otherwise the row's default season.
+ */
+export function singleTmdbSeason(
+  row: Pick<MappingDbRow, 'defaultTmdbSeason' | 'tmdbAbsolute'>,
+  episodes: MergedEpisode[]
+): number | null {
+  const seasons = new Set(episodes.map((episode) => episode.season).filter((season) => season > 0));
+  if (seasons.size > 0) return seasons.size === 1 ? [...seasons][0] : null;
+  return !row.tmdbAbsolute && row.defaultTmdbSeason ? row.defaultTmdbSeason : null;
+}
+
 async function cacheFor(row: MappingDbRow) {
   const tvdb = row.tvdbId
     ? await db.query.tvdbCache.findFirst({ where: eq(schema.tvdbCache.tvdbId, row.tvdbId) })
@@ -322,6 +336,12 @@ export async function remergeAnime(anidbId: number, freshTvdb?: TvdbSeriesData):
         }
       : null,
     relatedSpecials,
+    trailers: buildTrailers({
+      anilist,
+      tmdb: cached.tmdb,
+      tvdb,
+      tmdbSeason: singleTmdbSeason(row, imageCandidates[1].episodes)
+    }),
     providers: {
       tvdb: tvdb ? { id: row.tvdbId, status: tvdb.status, cached: true } : null,
       tmdb: tmdb ? { id: tmdb.id, mediaType: tmdb.mediaType, status: tmdb.status, cached: true } : null,

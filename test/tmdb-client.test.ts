@@ -54,7 +54,7 @@ async function run() {
   ]);
   check('fetches every listed season and derives absolute order excluding specials', data.episodes.map((episode) => [episode.seasonNumber, episode.number, episode.absoluteNumber]), [[0, 1, null], [1, 1, 1]]);
   check('retains unnormalized fields in raw response', (data.raw.external_ids as { imdb_id: string }).imdb_id, 'tt0000001');
-  check('requests the full TMDB append payload', calls[0].includes('append_to_response=images,translations,external_ids,credits'), true);
+  check('requests the full TMDB append payload', calls[0].includes('append_to_response=images,translations,external_ids,credits,videos'), true);
   global.fetch = realFetch;
   console.log(`\n${pass} passed, ${fail} failed`);
   if (fail) process.exit(1);

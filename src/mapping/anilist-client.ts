@@ -29,6 +29,8 @@ export type AniListMedia = {
   nextAiringEpisode: { episode: number; airingAt: number } | null;
   relations: AniListRelation[];
   siteUrl: string | null;
+  /** Optional: cache rows written before trailers were added lack it. */
+  trailer?: { id: string; site: string; thumbnail: string | null } | null;
   raw: Record<string, unknown>;
 };
 
@@ -39,6 +41,7 @@ query ($id: Int!) {
     startDate { year month day } endDate { year month day }
     nextAiringEpisode { episode airingAt }
     siteUrl
+    trailer { id site thumbnail }
     relations {
       edges {
         relationType
@@ -111,6 +114,10 @@ export async function fetchAniListMedia(anilistId: number): Promise<AniListMedia
       })
       .filter((relation: AniListRelation | null): relation is AniListRelation => relation !== null),
     siteUrl: textOrNull(media.siteUrl),
+    trailer:
+      textOrNull(media.trailer?.id) && textOrNull(media.trailer?.site)
+        ? { id: media.trailer.id, site: media.trailer.site, thumbnail: textOrNull(media.trailer.thumbnail) }
+        : null,
     raw: media
   };
 }

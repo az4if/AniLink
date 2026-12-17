@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AniLink — anime id &amp; episode mapping API</title>
-<link rel="icon" href="/favicon.ico">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="64x64" href="/favicon-64.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -103,6 +105,12 @@ table.tt{border-collapse:collapse;width:100%}.tt td{padding:7px 12px 7px 0;borde
 #conv .l{stroke:var(--line);stroke-width:1.5;stroke-dasharray:4 6;animation:fl 1.6s linear infinite}
 @keyframes fl{to{stroke-dashoffset:-20}}
 #conv text{font:11px 'IBM Plex Mono';fill:var(--ink);text-anchor:middle}
+.pill{display:inline-block;font:600 11px 'IBM Plex Mono';border:1px solid var(--line);border-radius:999px;padding:1px 8px;margin-right:6px;color:var(--muted)}
+.pill.f,.pill.s-season,.badge.warn{color:#f7c13e;border-color:#f7c13e}.pill.r{color:#7cc4ff;border-color:#7cc4ff}.pill.s-entry{color:#6fd48b;border-color:#6fd48b}
+.ep.dim{opacity:.55}#epf{display:inline-flex;gap:6px;flex-wrap:wrap}.chip.on{border-color:var(--f2)}
+.trs{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}.tr{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tv{position:relative;aspect-ratio:16/9;background:#211a15}.tv img,.tv iframe{width:100%;height:100%;object-fit:cover;border:0;display:block}
+.tv .play{position:absolute;inset:0;margin:auto;width:56px;height:56px;border-radius:50%;font-size:22px}.trm{padding:10px 12px}
 @media(max-width:860px){#conv{display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-width:600px){.head{grid-template-columns:1fr}.head img.poster{width:130px}}
@@ -110,7 +118,7 @@ table.tt{border-collapse:collapse;width:100%}.tt td{padding:7px 12px 7px 0;borde
 </head>
 <body>
 <header class="top">
-  <div class="brand"><img src="/favicon.png" alt="">AniLink</div>
+  <div class="brand"><img src="/favicon-64.png" width="28" height="28" alt="">AniLink</div>
   <nav><a href="#docs">API</a><a href="/health">Health<span class="dot" id="dot" title="checking…"></span></a></nav>
 </header>
 
@@ -154,11 +162,12 @@ table.tt{border-collapse:collapse;width:100%}.tt td{padding:7px 12px 7px 0;borde
       </div>
     </div>
     <div class="tabs" id="tabs">
-      <button class="tab on" data-t="eps">Episodes</button><button class="tab" data-t="art">Artwork</button>
+      <button class="tab on" data-t="eps">Episodes</button><button class="tab" data-t="art">Artwork</button><button class="tab" data-t="tr">Trailers</button>
       <button class="tab" data-t="tt">Titles</button><button class="tab" data-t="rel">Related</button><button class="tab" data-t="raw">JSON</button>
     </div>
-    <div class="pane on" id="p-eps"><div class="ctl"><input type="text" id="eq" placeholder="Search episodes…"><button id="view">List view</button></div><div id="eplist"></div></div>
+    <div class="pane on" id="p-eps"><div class="ctl"><input type="text" id="eq" placeholder="Search episodes…"><span id="epf"></span><button id="view">List view</button></div><div id="eplist"></div></div>
     <div class="pane" id="p-art"></div>
+    <div class="pane" id="p-tr"></div>
     <div class="pane" id="p-tt"></div>
     <div class="pane" id="p-rel"></div>
     <div class="pane" id="p-raw"><div style="text-align:right;margin-bottom:8px"><button id="copy">Copy JSON</button></div><pre class="json" id="json"></pre></div>
@@ -174,12 +183,20 @@ GET /health</pre>
       <tr><td>thetvdb_id</td><td>imdb_id</td><td>animeplanet_id</td><td>livechart_id</td></tr>
     </table>
     <p class="sub">One provider id per request. Returns ids, titles, episodes, artwork, relations and catalog data in one JSON document, or <code>404 {"error":"not found"}</code>.</p>
+    <h2>Useful fields</h2>
+    <pre>"episodesSource": "mixed",            // provider | mixed | generated
+"episodes": [{ "episode": 7, "filler": true, "recap": null,
+               "aired": "2020-05-17", "airedEstimated": false,
+               "source": "jikan" }],        // "generated" = placeholder
+"trailers": [{ "scope": "entry",            // entry | season | series
+               "site": "youtube", "id": "…", "url": "…", "thumbnail": "…" }]</pre>
+    <p class="sub"><code>filler</code>/<code>recap</code> are <code>true</code> only when MyAnimeList marks the episode; <code>false</code> is not proof of canon. Responses carry an <code>ETag</code>; send <code>If-None-Match</code> to get <code>304</code> for unchanged titles.</p>
   </section>
 </div>
 
 <footer><div class="wrap">Developed by AziF · <a href="https://github.com/az4if/AniLink" target="_blank" rel="noopener">GitHub</a></div></footer>
 
-<div id="lb"><button class="x">✕</button><button class="pv">‹</button><img id="lbi" alt=""><div class="cap" id="lbc"></div><button class="nx">›</button></div>
+<div id="lb" role="dialog" aria-modal="true" aria-label="Artwork viewer"><button class="x">✕</button><button class="pv">‹</button><img id="lbi" alt=""><div class="cap" id="lbc"></div><button class="nx">›</button></div>
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -187,7 +204,7 @@ const safeUrl=u=>/^https?:\/\//i.test(u||'')?u:'';
 const PH='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"><rect width="160" height="90" fill="#211a15"/><text x="80" y="50" fill="#a69684" font-size="10" text-anchor="middle" font-family="sans-serif">no image</text></svg>');
 document.addEventListener('load',e=>{if(e.target.tagName==='IMG')e.target.classList.add('ld')},true);
 document.addEventListener('error',e=>{const i=e.target;if(i.tagName==='IMG'&&i.src!==PH)i.src=PH},true);
-let DATA=null,artFilter='all',artMax=48,EPS=[],SH=[],LI=0,listView=false;
+let DATA=null,epFilter='all',artFilter='all',artMax=48,EPS=[],SH=[],LI=0,listView=false;
 
 function msg(t,err){$('msg').textContent=t||'';$('msg').className='msg'+(err?' err':'')}
 
@@ -216,11 +233,13 @@ function render(d){
   if(al.status||cat.status)b.push(al.status||cat.status);
   if(d.airing)b.push('AIRING');
   if(d.episodeCount!=null)b.push(d.episodeCount+' eps');
+  if(d.episodesSource&&d.episodesSource!=='provider')b.push('episodes: '+d.episodesSource);
+  const vq=al.validation;if(vq&&vq.episodeCountStatus==='partial')b.push('partial: '+vq.indexedEpisodeCount+' of '+vq.expectedEpisodeCount+' eps');
   if(d.specialCount)b.push(d.specialCount+' specials');
   if(cat.season)b.push(cat.season+' '+(cat.seasonYear||''));
   if(cat.score)b.push('★ '+cat.score);
   if(al.nextAiringEpisode)b.push('next ep scheduled');
-  $('badges').innerHTML=b.map((x,i)=>'<span class="badge'+(x==='AIRING'?' hot':'')+'">'+esc(x)+'</span>').join('');
+  $('badges').innerHTML=b.map((x,i)=>'<span class="badge'+(x==='AIRING'?' hot':/^partial/.test(x)?' warn':'')+'">'+esc(x)+'</span>').join('');
   $('desc').textContent=(d.description||'').replace(/\s+/g,' ');
   const ids=d.ids||{},chips=[];
   for(const [k,v] of Object.entries(ids)){
@@ -232,8 +251,8 @@ function render(d){
   $('ids').innerHTML=chips.map(([k,v])=>{const u=!v.includes(',')&&U[k]?U[k]+encodeURIComponent(v):'';const t='<b>'+esc(k)+'</b> '+esc(v);return '<span class="id">'+(u?'<a href="'+esc(u)+'" target="_blank" rel="noopener">'+t+'</a>':t)+'<button class="cp" data-c="'+esc(v)+'" title="copy">⧉</button></span>'}).join('');
   const bgA=(d.artworks||[]).find(a=>a.type==='background'&&a.includesText===false&&safeUrl(a.url));
   $('bg').style.backgroundImage=bgA?'url("'+encodeURI(bgA.url)+'")':'none';
-  EPS=d.episodes||[];$('eq').value='';drawEps();
-  drawArt();
+  EPS=d.episodes||[];$('eq').value='';epFilter='all';epChips();drawEps();
+  drawArt();drawTrailers();
   // related
   const rel=(al.relations||[]).map(r=>[r.title&&(r.title.english||r.title.romaji),r.relationType,r.format,r.startDate,r.siteUrl]);
   const sp=(d.relatedSpecials||[]).map(r=>[r.title,'SPECIAL · '+r.relationType,r.format,r.startDate,'']);
@@ -248,13 +267,26 @@ function render(d){
 }
 
 function epCard(e){
-  const img=safeUrl(e.image);
-  return '<div class="ep">'+(img?'<img loading="lazy" src="'+esc(img)+'" alt="">':'')+'<div><span class="n">'+(e.season!=null?'S'+e.season+'·':'')+'E'+esc(e.episode??e.number)+'</span><h3>'+esc(e.titleEn||e.title)+'</h3><span class="meta">'+esc(e.aired||'')+(e.runtime?' · '+e.runtime+'m':'')+(e.rating?' · ★ '+e.rating:'')+'</span><p>'+esc(e.overviewEn||e.summary||e.overview||'')+'</p></div></div>';
+  const img=safeUrl(e.image),gen=e.synthetic||e.source==='generated';
+  const date=e.aired?(e.airedEstimated?'<span title="estimated from the title\'s start and end dates">~'+esc(e.aired)+'</span>':esc(e.aired)):'';
+  const pills=(e.filler===true?'<span class="pill f">Filler</span>':'')+(e.recap===true?'<span class="pill r">Recap</span>':'');
+  return '<div class="ep'+(gen?' dim':'')+'">'+(img?'<img loading="lazy" src="'+esc(img)+'" alt="">':'')+'<div><span class="n">'+(e.season!=null?'S'+e.season+'·':'')+'E'+esc(e.episode??e.number)+'</span>'+pills+'<h3>'+esc(e.titleEn||e.title)+'</h3><span class="meta">'+date+(e.runtime?' · '+e.runtime+'m':'')+(e.rating?' · ★ '+e.rating:'')+(e.source==='jikan'?' · from MAL':'')+(gen?' · placeholder':'')+'</span><p>'+esc(e.overviewEn||e.summary||e.overview||'')+'</p></div></div>';
+}
+const epKind={filler:e=>e.filler===true,recap:e=>e.recap===true,missing:e=>e.synthetic||e.source==='generated'};
+function epChips(){
+  const c=k=>EPS.filter(epKind[k]).length,o=[['all','All']].concat([['filler','Filler'],['recap','Recap'],['missing','Missing data']].filter(x=>c(x[0])));
+  $('epf').innerHTML=o.length>1?o.map(x=>'<button class="chip'+(x[0]===epFilter?' on':'')+'" data-k="'+x[0]+'">'+x[1]+(x[0]==='all'?'':' ('+c(x[0])+')')+'</button>').join(''):'';
+}
+const ytId=t=>t.site==='youtube'&&/^[\w-]{6,20}$/.test(t.id||'')?t.id:'';
+const trList=()=>(DATA.trailers||[]).filter(t=>safeUrl(t.url));
+function drawTrailers(){
+  const l=trList();
+  $('p-tr').innerHTML=l.length?'<div class="trs">'+l.map((t,i)=>'<div class="tr"><div class="tv">'+(safeUrl(t.thumbnail)?'<img loading="lazy" src="'+esc(t.thumbnail)+'" alt="">':'')+(ytId(t)?'<button class="play" data-i="'+i+'" aria-label="Play trailer">▶</button>':'')+'</div><div class="trm"><span class="pill s-'+esc(t.scope)+'">'+esc(t.scope)+'</span><b>'+esc(t.name||'Trailer')+'</b><div class="meta">'+esc([t.source,t.site,t.type,t.language].filter(Boolean).join(' · '))+' · <a href="'+esc(t.url)+'" target="_blank" rel="noopener">open</a></div></div></div>').join('')+'</div><p class="sub">entry: this title · season: its TMDB season · series: the whole series (may be the season 1 trailer).</p>':'<p class="sub">No trailers for this title.</p>';
 }
 function drawEps(){
   if(!EPS.length){$('eplist').innerHTML='<p class="sub">No episode data for this title yet.</p>';return}
   const q=$('eq').value.trim().toLowerCase();
-  const list=EPS.filter(e=>!q||[e.titleEn,e.title,e.episode,e.number,e.overviewEn].join(' ').toLowerCase().includes(q));
+  const list=EPS.filter(e=>(epFilter==='all'||epKind[epFilter](e))&&(!q||[e.titleEn,e.title,e.episode,e.number,e.overviewEn].join(' ').toLowerCase().includes(q)));
   if(!list.length){$('eplist').innerHTML='<p class="sub">No matches.</p>';return}
   const by={};list.forEach(e=>(by[e.season??0]??=[]).push(e));
   const ks=Object.keys(by).sort((a,b)=>a-b);
@@ -264,7 +296,7 @@ function showLb(i){
   LI=(i+SH.length)%SH.length;const a=SH[LI];if(!a)return;
   $('lbi').src=safeUrl(a.url);
   $('lbc').innerHTML=esc([a.type,a.width&&a.height?a.width+'×'+a.height:'',a.language,a.source].filter(Boolean).join(' · '))+' · '+(LI+1)+'/'+SH.length+' · <a href="'+esc(safeUrl(a.url))+'" target="_blank" rel="noopener">original</a>';
-  $('lb').classList.add('on');
+  $('lb').classList.add('on');$('lb').querySelector('.x').focus();
 }
 function drawArt(){
   const seen=new Set(),list=(DATA.artworks||[]).filter(a=>a.url&&!seen.has(a.url)&&seen.add(a.url));
@@ -274,7 +306,7 @@ function drawArt(){
 }
 
 function setTab(t){
-  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  document.querySelectorAll('.tab').forEach(b=>{b.classList.toggle('on',b.dataset.t===t);b.setAttribute('aria-selected',String(b.dataset.t===t))});
   document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+t));
 }
 
@@ -296,6 +328,9 @@ drawRecent();
 async function ping(){try{const r=await fetch('/health');$('dot').className='dot '+(r.ok?'ok':'bad');$('dot').title=r.ok?'API and database ok':'database error'}catch(e){$('dot').className='dot bad';$('dot').title='API unreachable'}}
 ping();setInterval(ping,30000);
 (function(){const n=['anidb','anilist','mal','kitsu','tvdb','tmdb'],cx=130,cy=95;let h='';n.forEach((k,i)=>{const a=-Math.PI/2+i*2*Math.PI/n.length,x=cx+Math.cos(a)*100,y=cy+Math.sin(a)*72;h+='<line class="l" x1="'+x+'" y1="'+y+'" x2="'+cx+'" y2="'+cy+'"/><rect x="'+(x-27)+'" y="'+(y-11)+'" width="54" height="22" rx="7" fill="#18130f" stroke="#2e251e"/><text x="'+x+'" y="'+(y+4)+'">'+k+'</text>'});h+='<circle cx="'+cx+'" cy="'+cy+'" r="26" fill="#211a15" stroke="url(#fg)"/><text x="'+cx+'" y="'+(cy+4)+'" style="font:700 12px Space Grotesk">AniLink</text>';$('conv').innerHTML='<defs><linearGradient id="fg"><stop offset="0" stop-color="#e2402c"/><stop offset="1" stop-color="#f7c13e"/></linearGradient></defs>'+h})();
+$('tabs').setAttribute('role','tablist');document.querySelectorAll('.tab').forEach(b=>b.setAttribute('role','tab'));
+$('epf').onclick=e=>{const k=e.target.dataset.k;if(k){epFilter=k;epChips();drawEps()}};
+$('p-tr').onclick=e=>{const b=e.target.closest('.play');if(!b)return;const t=trList()[+b.dataset.i],id=ytId(t);if(id)b.parentNode.innerHTML='<iframe src="https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1" title="'+esc(t.name||'Trailer')+'" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>'};
 $('eq').oninput=drawEps;
 $('view').onclick=()=>{listView=!listView;$('view').textContent=listView?'Grid view':'List view';drawEps()};
 $('lb').onclick=e=>{if(e.target.id==='lb'||e.target.classList.contains('x'))$('lb').classList.remove('on');if(e.target.classList.contains('pv'))showLb(LI-1);if(e.target.classList.contains('nx'))showLb(LI+1)};

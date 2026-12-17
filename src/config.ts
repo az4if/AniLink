@@ -46,7 +46,8 @@ export const Config = {
   // jikan-edge: MyAnimeList episode lists (filler/recap flags and gap-fill data),
   // keyed by MAL id. A hosted Jikan-compatible Worker, not the original Jikan.
   jikan: {
-    baseUrl: process.env.JIKAN_API_URL ?? 'https://jikan.lucashdo.com'
+    // trailing slashes are dropped so `${baseUrl}/path` is always well formed
+    baseUrl: (process.env.JIKAN_API_URL?.trim() || 'https://jikan.lucashdo.com').replace(/\/+$/, '')
   },
 
   episodes: {

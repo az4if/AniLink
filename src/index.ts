@@ -1,5 +1,6 @@
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
+import { etag } from 'hono/etag';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { sql } from 'drizzle-orm';
@@ -70,6 +71,9 @@ app.get('/health', async (c) => {
 });
 
 app.route('/indexer', indexerRoutes);
+// ETag from the finished JSON body: unchanged titles answer 304 to If-None-Match.
+// (Hashing the body, not anime.data_hash, because the response is overlaid with catalog data at read time.)
+app.use('/mappings/*', etag());
 app.route('/mappings', mappingsRoutes);
 
 // Global safety net -- any unhandled error in a route (a missing DB

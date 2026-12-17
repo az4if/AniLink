@@ -116,6 +116,7 @@ For how this works internally, why it's built this way, and testing, see
 | `TMDB_API_URL` / `TMDB_IMAGE_URL` | TMDB production URLs | Override only for a proxy/mock. |
 | `ANI_ZIP_PATH` | `./ani.zip` | Optional local JSON-in-ZIP cross-reference source; full source records are retained. |
 | `ANI_ZIP_API_URL` | `https://api.ani.zip` | Remote metadata enrichment source; no key required. |
+| `JIKAN_API_URL` | `https://jikan.lucashdo.com` | Jikan-compatible (jikan-edge) host for MyAnimeList episode lists: filler/recap flags and gap-fill data. Change it to use your own deployment or a mirror. |
 | `ANILIST_API_URL` | `https://graphql.anilist.co` | AniList GraphQL endpoint for episode totals, release/air data, titles, and relations; no key required. |
 | `ANIME_LIST_MASTER_XML_URL` | Anime-Lists/anime-lists | Override to point at a fork/mirror. |
 | `FRIBB_JSON_URL` | Fribb/anime-lists | Same. |

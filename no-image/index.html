@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NO IMAGE</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #141c36;
+    --panel: #1b2547;
+    --card: #1f2b52;
+    --line: #2f3f72;
+    --text: #e9eefb;
+    --muted: #91a2cb;
+    --accent: #5b7bbd;
+    --accent-hi: #7c9be0;
+    --webp: #4fb08c;
+    --png: #7c9be0;
+    --jpg: #e0a24f;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body {
+    margin: 0;
+    color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(1200px 600px at 50% -10%, #223062 0%, var(--bg) 60%) no-repeat, var(--bg);
+    min-height: 100vh;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 40px 16px 72px; }
+
+  header h1 { margin: 0; font-size: 28px; letter-spacing: .04em; }
+  header p { margin: 6px 0 0; color: var(--muted); }
+
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0 8px; }
+  .chip {
+    font: inherit; font-size: 13px; font-weight: 600; letter-spacing: .04em;
+    color: var(--muted); background: transparent;
+    border: 1px solid var(--line); border-radius: 999px;
+    padding: 6px 14px; cursor: pointer;
+  }
+  .chip:hover { color: var(--text); border-color: var(--accent); }
+  .chip[aria-pressed="true"] { color: #fff; background: var(--accent); border-color: var(--accent); }
+
+  section { margin-top: 32px; }
+  section h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+  section h2 span { color: var(--text); }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
+  .preview {
+    display: flex; align-items: center; justify-content: center;
+    height: 210px; padding: 12px;
+    background:
+      repeating-conic-gradient(#18224a 0% 25%, #162043 0% 50%) 50% / 20px 20px;
+    border-bottom: 1px solid var(--line);
+  }
+  .preview img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; box-shadow: 0 2px 12px rgba(0,0,0,.35); }
+
+  .body { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .name { font-weight: 600; word-break: break-all; }
+  .badge {
+    flex: none; font-size: 12px; font-weight: 800; letter-spacing: .08em;
+    padding: 3px 9px; border-radius: 6px; color: #0e1530;
+  }
+  .badge.webp { background: var(--webp); }
+  .badge.png { background: var(--png); }
+  .badge.jpg { background: var(--jpg); }
+  .meta { color: var(--muted); font-size: 13px; margin-top: -4px; }
+
+  .url {
+    font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: var(--muted); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px 10px; word-break: break-all; user-select: all;
+  }
+
+  .actions { display: flex; gap: 8px; }
+  .btn {
+    flex: 1; text-align: center; text-decoration: none; cursor: pointer;
+    font: inherit; font-size: 14px; font-weight: 600;
+    border-radius: 8px; padding: 9px 12px; border: 1px solid var(--accent);
+  }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn.primary:hover { background: var(--accent-hi); border-color: var(--accent-hi); }
+  .btn.ghost { background: transparent; color: var(--text); }
+  .btn.ghost:hover { background: rgba(124, 155, 224, .15); }
+  .btn.done { background: var(--webp); border-color: var(--webp); color: #0e1530; }
+  .btn:focus-visible, .chip:focus-visible, .preview a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+  .hidden { display: none !important; }
+  .empty { color: var(--muted); margin-top: 32px; }
+
+  @media (max-width: 420px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>NO IMAGE</h1>
+    <p id="summary"></p>
+  </header>
+
+  <div class="filters" id="filters" role="group" aria-label="Filter by file extension"></div>
+
+  <main id="main"></main>
+  <p class="empty hidden" id="empty">No images match this filter.</p>
+</div>
+
+<script>
+  // To add an image: put the file in /images and add a line here.
+  var IMAGES = [
+    { file: "NO_IMAGE_1080p.webp",     w: 1920, h: 1080, bytes: 30582 },
+    { file: "NO_IMAGE_1080p.png",      w: 1920, h: 1080, bytes: 1719061 },
+    { file: "NO_IMAGE_1080p.jpg",      w: 1920, h: 1080, bytes: 341557 },
+    { file: "NO_IMAGE_1000x1000.webp", w: 1000, h: 1000, bytes: 17312 },
+    { file: "NO_IMAGE_1000x1000.png",  w: 1000, h: 1000, bytes: 159613 },
+    { file: "NO_IMAGE_1000x1000.jpg",  w: 1000, h: 1000, bytes: 90946 },
+    { file: "NO_IMAGE_680x1000.webp",  w: 680,  h: 1000, bytes: 11064 },
+    { file: "NO_IMAGE_680x1000.png",   w: 680,  h: 1000, bytes: 112869 },
+    { file: "NO_IMAGE_680x1000.jpg",   w: 680,  h: 1000, bytes: 57450 }
+  ];
+
+  var EXT_ORDER = ["webp", "png", "jpg"];
+
+  function extOf(file) { return file.split(".").pop().toLowerCase(); }
+  function urlOf(file) { return new URL("images/" + file, location.href).href; }
+  function fmtBytes(n) {
+    if (n < 1024) return n + " B";
+    if (n < 1048576) return (n / 1024).toFixed(1) + " KB";
+    return (n / 1048576).toFixed(2) + " MB";
+  }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return legacyCopy(text); });
+    }
+    return Promise.resolve(legacyCopy(text));
+  }
+  function legacyCopy(text) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) {}
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  function buildCard(img) {
+    var ext = extOf(img.file);
+    var url = urlOf(img.file);
+
+    var card = el("article", "card");
+    card.dataset.ext = ext;
+
+    var prev = el("div", "preview");
+    var link = document.createElement("a");
+    link.href = url; link.target = "_blank"; link.rel = "noopener";
+    link.title = "Open full size";
+    link.style.cssText = "display:flex;max-width:100%;max-height:100%";
+    var pic = document.createElement("img");
+    pic.src = "images/" + img.file;
+    pic.alt = "Placeholder image " + img.w + " by " + img.h + ", " + ext.toUpperCase();
+    pic.loading = "lazy";
+    link.appendChild(pic);
+    prev.appendChild(link);
+
+    var body = el("div", "body");
+    var top = el("div", "top");
+    top.appendChild(el("div", "name", img.file));
+    top.appendChild(el("span", "badge " + ext, "." + ext.toUpperCase()));
+    body.appendChild(top);
+    body.appendChild(el("div", "meta", img.w + " × " + img.h + " · " + fmtBytes(img.bytes)));
+
+    var u = el("div", "url", url);
+    u.title = url;
+    body.appendChild(u);
+
+    var actions = el("div", "actions");
+    var copy = el("button", "btn primary", "Copy URL");
+    copy.type = "button";
+    copy.setAttribute("aria-label", "Copy URL of " + img.file);
+    copy.addEventListener("click", function () {
+      Promise.resolve(copyText(url)).then(function (ok) {
+        copy.textContent = ok ? "Copied!" : "Copy failed";
+        copy.classList.toggle("done", !!ok);
+        setTimeout(function () { copy.textContent = "Copy URL"; copy.classList.remove("done"); }, 1500);
+      });
+    });
+    var dl = el("a", "btn ghost", "Download");
+    dl.href = "images/" + img.file;
+    dl.setAttribute("download", img.file);
+    dl.setAttribute("aria-label", "Download " + img.file);
+    actions.appendChild(copy);
+    actions.appendChild(dl);
+    body.appendChild(actions);
+
+    card.appendChild(prev);
+    card.appendChild(body);
+    return card;
+  }
+
+  // Group by dimensions, keeping the order of first appearance.
+  var groups = [];
+  IMAGES.forEach(function (img) {
+    var key = img.w + "x" + img.h;
+    var g = groups.filter(function (x) { return x.key === key; })[0];
+    if (!g) { g = { key: key, w: img.w, h: img.h, items: [] }; groups.push(g); }
+    g.items.push(img);
+  });
+
+  var main = document.getElementById("main");
+  var sections = [];
+  groups.forEach(function (g) {
+    g.items.sort(function (a, b) { return EXT_ORDER.indexOf(extOf(a.file)) - EXT_ORDER.indexOf(extOf(b.file)); });
+    var sec = document.createElement("section");
+    var h = el("h2");
+    var label = g.w === 1920 && g.h === 1080 ? "1080p" : (g.w === g.h ? "Square" : "Portrait");
+    h.appendChild(el("span", null, g.w + " × " + g.h));
+    h.appendChild(document.createTextNode("  ·  " + label));
+    sec.appendChild(h);
+    var grid = el("div", "grid");
+    g.items.forEach(function (img) { grid.appendChild(buildCard(img)); });
+    sec.appendChild(grid);
+    main.appendChild(sec);
+    sections.push(sec);
+  });
+
+  // Summary + filter chips
+  var exts = EXT_ORDER.filter(function (e) {
+    return IMAGES.some(function (i) { return extOf(i.file) === e; });
+  });
+  document.getElementById("summary").textContent =
+    IMAGES.length + " images · " + groups.length + " sizes · " +
+    exts.map(function (e) { return e.toUpperCase(); }).join(", ");
+
+  var filterBox = document.getElementById("filters");
+  var active = "all";
+  function setFilter(value) {
+    active = value;
+    Array.prototype.forEach.call(filterBox.children, function (c) {
+      c.setAttribute("aria-pressed", String(c.dataset.value === value));
+    });
+    var anyVisible = false;
+    sections.forEach(function (sec) {
+      var visible = 0;
+      Array.prototype.forEach.call(sec.querySelectorAll(".card"), function (card) {
+        var show = value === "all" || card.dataset.ext === value;
+        card.classList.toggle("hidden", !show);
+        if (show) visible++;
+      });
+      sec.classList.toggle("hidden", visible === 0);
+      if (visible) anyVisible = true;
+    });
+    document.getElementById("empty").classList.toggle("hidden", anyVisible);
+  }
+  ["all"].concat(exts).forEach(function (v) {
+    var b = el("button", "chip", v === "all" ? "ALL" : v.toUpperCase());
+    b.type = "button";
+    b.dataset.value = v;
+    b.addEventListener("click", function () { setFilter(v); });
+    filterBox.appendChild(b);
+  });
+  setFilter("all");
+</script>
+</body>
+</html>

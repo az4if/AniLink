@@ -1,11 +1,11 @@
 # Image Host
 
-A lightweight static image host powered by **Cloudflare Workers**.
+A lightweight static no image host powered by **Cloudflare Workers**.
 
 ## Project Structure
 
 ```text
-image-host/
+no-image/
 ├── images/
 │   └── NO_IMAGE_1080p.webp
 ├── _headers
@@ -23,7 +23,7 @@ You can deploy your image host directly through the Cloudflare dashboard without
 2. Navigate to **Workers & Pages**.
 3. Click **Create**.
 4. Select **Create Worker**.
-5. Give your Worker a name (e.g. `image-host`).
+5. Give your Worker a name (e.g. `no-image`).
 6. Click **Deploy**.
 7. Once deployed, open your newly created Worker.
 8. Navigate to **Settings → Assets** (or the Static Assets section, depending on the dashboard interface).
@@ -40,14 +40,14 @@ If you want a completely browser-based drag-and-drop deployment:
 3. Click **Create application**.
 4. Select **Pages**.
 5. Choose **Upload assets** / **Direct Upload**.
-6. Enter a project name (e.g. `image-host`).
+6. Enter a project name (e.g. `no-image`).
 7. Drag and drop your project folder containing the `images` directory and `_headers` file.
 8. Click **Deploy site**.
 
 Your image will be available at:
 
 ```text
-https://image-host.pages.dev/images/NO_IMAGE_1080p.webp
+https://no-image.pages.dev/images/NO_IMAGE_1080p.webp
 ```
 
 ### Method 3: Wrangler CLI
@@ -80,13 +80,13 @@ npx wrangler deploy
 For Cloudflare Workers:
 
 ```text
-https://image-host.YOUR-SUBDOMAIN.workers.dev/images/NO_IMAGE_1080p.webp
+https://no-image.YOUR-SUBDOMAIN.workers.dev/images/NO_IMAGE_1080p.webp
 ```
 
 For Cloudflare Pages:
 
 ```text
-https://image-host.pages.dev/images/NO_IMAGE_1080p.webp
+https://no-image.pages.dev/images/NO_IMAGE_1080p.webp
 ```
 
 ## Adding More Images
@@ -102,6 +102,8 @@ images/
 ```
 
 Redeploy your project to publish new images.
+
+`index.html` is a gallery of every image (extension badge, Copy URL and Download buttons). A static host can't list a folder, so after adding a file also add one line for it to the `IMAGES` list near the bottom of `index.html`.
 
 ## Cache Configuration
 

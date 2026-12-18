@@ -7,6 +7,7 @@ import { ingestFribb } from '../mapping/fribb.js';
 import { ingestListsIds, ingestAiring } from '../mapping/lists.js';
 import { ingestAniZip } from '../mapping/ani-zip.js';
 import { runProviderSync } from '../mapping/provider-index.js';
+import { runJikanSync } from '../mapping/jikan-index.js';
 import { runMappingSync, runCatalogSync } from '../mapping/sync.js';
 import { applyMappingOverrides } from '../mapping/overrides-apply.js';
 import { decodeOverrideValue, encodeOverrideValue, OVERRIDABLE_FIELDS, validateOverrideValue } from '../mapping/overrides.js';
@@ -119,7 +120,7 @@ indexerRoutes.get('/status', async (c) => {
     }
   }
 
-  const jobNames = ['mapping-ani-zip', 'mapping-xml', 'mapping-fribb', 'mapping-lists-ids', 'provider-reconcile', 'provider-full-reconcile'];
+  const jobNames = ['mapping-ani-zip', 'mapping-xml', 'mapping-fribb', 'mapping-lists-ids', 'provider-reconcile', 'provider-full-reconcile', 'jikan-reconcile', 'jikan-full-reconcile'];
   const jobs = await Promise.all(
     jobNames.map((jobName) =>
       safe(`indexer_state:${jobName}`, async () => {
@@ -144,6 +145,7 @@ indexerRoutes.get('/status', async (c) => {
     tmdb_cache: await safe('count:tmdb_cache', async () => (await db.select({ n: sql<number>`count(*)::int` }).from(schema.tmdbCache))[0].n),
     ani_zip_cache: await safe('count:ani_zip_cache', async () => (await db.select({ n: sql<number>`count(*)::int` }).from(schema.aniZipCache))[0].n),
     catalog_entry: await safe('count:catalog_entry', async () => (await db.select({ n: sql<number>`count(*)::int` }).from(schema.catalogEntry))[0].n),
+    jikan_cache: await safe('count:jikan_cache', async () => (await db.select({ n: sql<number>`count(*)::int` }).from(schema.jikanCache))[0].n),
     mapping_override: await safe('count:mapping_override', async () => (await db.select({ n: sql<number>`count(*)::int` }).from(schema.mappingOverride))[0].n)
   };
 
@@ -317,6 +319,29 @@ indexerRoutes.post('/providers/full', async (c) => {
   providerQueue.enqueue('manual:provider-full', 10, async (ctx) => {
     const result = await runProviderSync('full', ctx);
     console.log('[indexer] provider-full', result);
+  });
+  return c.json({ queued: true, queue: providerQueue.status() });
+});
+
+// POST /indexer/jikan/incremental
+// jikan-edge (MyAnimeList) episode lists -> jikan_cache -> re-merge. Only titles with
+// no list yet, an incomplete/stale one, or airing and older than a day.
+indexerRoutes.post('/jikan/incremental', async (c) => {
+  if (!requireAdmin(c.req.header('x-admin-key'))) return c.json({ error: 'unauthorized' }, 401);
+  providerQueue.enqueue('manual:jikan-incremental', 15, async (ctx) => {
+    const result = await runJikanSync('incremental', ctx);
+    console.log('[indexer] jikan-incremental', result);
+  });
+  return c.json({ queued: true, queue: providerQueue.status() });
+});
+
+// POST /indexer/jikan/full
+// Every mapped MAL id, regardless of cache state. Slow; meant to be run rarely.
+indexerRoutes.post('/jikan/full', async (c) => {
+  if (!requireAdmin(c.req.header('x-admin-key'))) return c.json({ error: 'unauthorized' }, 401);
+  providerQueue.enqueue('manual:jikan-full', 5, async (ctx) => {
+    const result = await runJikanSync('full', ctx);
+    console.log('[indexer] jikan-full', result);
   });
   return c.json({ queued: true, queue: providerQueue.status() });
 });

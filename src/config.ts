@@ -47,7 +47,17 @@ export const Config = {
   // keyed by MAL id. A hosted Jikan-compatible Worker, not the original Jikan.
   jikan: {
     // trailing slashes are dropped so `${baseUrl}/path` is always well formed
-    baseUrl: (process.env.JIKAN_API_URL?.trim() || 'https://jikan.lucashdo.com').replace(/\/+$/, '')
+    baseUrl: (process.env.JIKAN_API_URL?.trim() || 'https://jikan.lucashdo.com').replace(/\/+$/, ''),
+    // JIKAN_ENABLED=false stops the job that fills jikan_cache (data already cached is still used).
+    enabled: (process.env.JIKAN_ENABLED ?? 'true').toLowerCase() !== 'false',
+    // Seconds between two titles. jikan-edge allows 60 requests/minute per IP, so
+    // anything >= 1 is safe; the default leaves room for the multi-page titles.
+    titleDelayMs: Number(process.env.JIKAN_INDEX_DELAY ?? 2) * 1000,
+    // Seconds between the pages of ONE title (100 episodes per page).
+    pageDelayMs: Number(process.env.JIKAN_PAGE_DELAY ?? 1.1) * 1000,
+    // Pages fetched per title at most (100 episodes each). A longer list is stored
+    // with complete=false instead of being silently cut.
+    maxPages: Number(process.env.JIKAN_MAX_PAGES ?? 60)
   },
 
   episodes: {
@@ -157,6 +167,10 @@ export const Config = {
     providerFullSyncHours: Number(process.env.PROVIDER_FULL_SYNC_HOURS ?? 24 * 30),
     // anime-offline-database catalog refresh. It changes about weekly, and an
     // unchanged file costs one conditional request, so daily is plenty.
-    catalogSyncHours: Number(process.env.CATALOG_SYNC_HOURS ?? 24)
+    catalogSyncHours: Number(process.env.CATALOG_SYNC_HOURS ?? 24),
+    // jikan-edge episode lists (filler/recap flags, gap-fill). Incremental = titles
+    // with no cache yet, an incomplete/stale one, or airing and older than a day.
+    jikanSyncHours: Number(process.env.JIKAN_SYNC_HOURS ?? 12),
+    jikanFullSyncHours: Number(process.env.JIKAN_FULL_SYNC_HOURS ?? 24 * 30)
   }
 };

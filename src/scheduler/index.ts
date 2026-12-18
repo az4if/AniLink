@@ -1,6 +1,7 @@
 import { Config } from '../config.js';
 import { JobQueue } from './queue.js';
 import { runProviderSync } from '../mapping/provider-index.js';
+import { runJikanSync } from '../mapping/jikan-index.js';
 import { runMappingSync, runCatalogSync } from '../mapping/sync.js';
 import type { YieldCtx } from '../mapping/chunked-runner.js';
 
@@ -21,7 +22,7 @@ export const jsonQueue = new JobQueue('json-sources');
 export const providerQueue = new JobQueue('provider-pipeline');
 
 // Higher number = more urgent.
-const PRIORITY = { mapping: 10, providerIncremental: 20, providerFull: 10 } as const;
+const PRIORITY = { mapping: 10, providerIncremental: 20, providerFull: 10, jikanIncremental: 15, jikanFull: 5 } as const;
 
 // setInterval's delay is a 32-bit signed int -- anything over ~24.8 days
 // (2,147,483,647ms) silently overflows and Node clamps it to firing every
@@ -78,6 +79,18 @@ export function startScheduler(): void {
   every(providerQueue, Config.scheduler.providerFullSyncHours, 'scheduled:provider-full', PRIORITY.providerFull, async (ctx) => {
     const result = await runProviderSync('full', ctx);
     console.log('[scheduler] provider-full', result);
+  });
+
+  // jikan-edge episode lists (filler/recap, gap-fill). Own rate budget, but it ends in
+  // remergeAnime like the provider pass, so it shares that queue: never two merges at once.
+  every(providerQueue, Config.scheduler.jikanSyncHours, 'scheduled:jikan-incremental', PRIORITY.jikanIncremental, async (ctx) => {
+    const result = await runJikanSync('incremental', ctx);
+    console.log('[scheduler] jikan-incremental', result);
+  });
+
+  every(providerQueue, Config.scheduler.jikanFullSyncHours, 'scheduled:jikan-full', PRIORITY.jikanFull, async (ctx) => {
+    const result = await runJikanSync('full', ctx);
+    console.log('[scheduler] jikan-full', result);
   });
 
   console.log('[scheduler] enabled', Config.scheduler);

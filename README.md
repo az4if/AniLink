@@ -55,6 +55,15 @@ For how this works internally, why it's built this way, and testing, see
    fills, episode metadata, release dates, and relation/special references.
    It pauses for `INDEX_DELAY` seconds between entries, so run the first
    whole-catalog pass in the background.
+
+   Then, once the pipeline has filled the MAL ids, fill the filler/recap
+   flags and episode gaps from jikan-edge (no key needed):
+   ```bash
+   curl -X POST http://localhost:3000/indexer/jikan/incremental
+   ```
+   It reads each title's MyAnimeList episode list (100 per page) into
+   `jikan_cache` and rebuilds the affected documents. A list that could not
+   be read to the end is stored as incomplete and retried on the next pass.
 6. **Confirm it worked:**
    ```bash
    curl http://localhost:3000/indexer/status
@@ -117,6 +126,10 @@ For how this works internally, why it's built this way, and testing, see
 | `ANI_ZIP_PATH` | `./ani.zip` | Optional local JSON-in-ZIP cross-reference source; full source records are retained. |
 | `ANI_ZIP_API_URL` | `https://api.ani.zip` | Remote metadata enrichment source; no key required. |
 | `JIKAN_API_URL` | `https://jikan.lucashdo.com` | Jikan-compatible (jikan-edge) host for MyAnimeList episode lists: filler/recap flags and gap-fill data. Change it to use your own deployment or a mirror. |
+| `JIKAN_ENABLED` | `true` | `false` stops the job that fills `jikan_cache`; what is already cached is still used. |
+| `JIKAN_INDEX_DELAY` / `JIKAN_PAGE_DELAY` | `2` / `1.1` | Seconds between two titles / between the 100-episode pages of one title. jikan-edge allows 60 requests per minute per IP. |
+| `JIKAN_MAX_PAGES` | `60` | Most pages read per title (100 episodes each). A longer list is stored as incomplete, never silently cut. |
+| `JIKAN_SYNC_HOURS` / `JIKAN_FULL_SYNC_HOURS` | `12` / `720` | Scheduler cadence of the Jikan incremental / full pass. |
 | `ANILIST_API_URL` | `https://graphql.anilist.co` | AniList GraphQL endpoint for episode totals, release/air data, titles, and relations; no key required. |
 | `ANIME_LIST_MASTER_XML_URL` | Anime-Lists/anime-lists | Override to point at a fork/mirror. |
 | `FRIBB_JSON_URL` | Fribb/anime-lists | Same. |
@@ -145,6 +158,8 @@ For how this works internally, why it's built this way, and testing, see
 | GET | `/indexer/reports/:kind` | the rows behind one report (`?limit=&offset=`) |
 | POST | `/indexer/providers/incremental` | unified new + airing provider pass |
 | POST | `/indexer/providers/full` | unified whole-catalog provider pass |
+| POST | `/indexer/jikan/incremental` | jikan-edge episode lists (filler/recap flags, gap-fill) for MAL ids with no list yet, an incomplete/stale one, or airing and older than a day |
+| POST | `/indexer/jikan/full` | every mapped MAL id, regardless of cache state |
 
 Every provider pass begins with AniList when an AniList ID is mapped, then
 uses TVDB or TMDB as its episode provider. The final stage calls

@@ -9,8 +9,8 @@ import type { MergedEpisode } from './merge.js';
  *   2. TMDB: the primary list when TVDB has none, otherwise it covers TVDB's blanks and
  *      missing numbers (provider-gapfill.ts)
  *   3. jikan-edge (MyAnimeList) for what is still blank or missing -- source: 'jikan'.
- *      Jikan has no episode images, so an episode that exists only because of Jikan gets
- *      the title's background artwork instead (imageSource: 'series-background').
+ *      Jikan has no episode images; the merge gives every imageless episode the title's
+ *      background afterwards (fillMissingImagesWithBackground, imageSource: 'series-background').
  *   4. a generated placeholder, last resort, FINISHED only -- source: 'generated'
  *
  * ani.zip is not an episode source.
@@ -49,8 +49,6 @@ export type EpisodeFillOptions = {
   upTo: number | null;
   /** Fill blank fields and missing numbers from Jikan. Flags are always applied. */
   fillContent: boolean;
-  /** Thumbnail for episodes that only Jikan supplied (the title's background); null leaves them without one. */
-  backgroundImage?: string | null;
 };
 
 /**
@@ -105,7 +103,7 @@ export function isPlaceholderTitle(title: string | null | undefined): boolean {
  * - fillContent: a blank title/overview/aired is filled from Jikan, and a
  *   number missing from the list (1..upTo) is added when Jikan has it. This is
  *   what covers a title for which neither TVDB nor TMDB has any episodes. An
- *   added episode carries `backgroundImage` as its thumbnail, since Jikan has none.
+ *   added episode has no image (Jikan has none); the merge fills it afterwards.
  */
 export function applyJikan(episodes: MergedEpisode[], jikan: JikanData | null, options: EpisodeFillOptions): MergedEpisode[] {
   if (!jikan || jikan.episodes.length === 0) return episodes;
@@ -158,9 +156,8 @@ export function applyJikan(episodes: MergedEpisode[], jikan: JikanData | null, o
       overview: extra.synopsis,
       overviewEn: null,
       aired: extra.aired,
-      // Jikan has no episode images: the title's background stands in, labelled as such.
-      image: options.backgroundImage ?? null,
-      imageSource: options.backgroundImage ? 'series-background' : null,
+      image: null,
+      imageSource: null,
       titles: extra.titleJapanese ? { ja: extra.titleJapanese } : undefined,
       filler: extra.filler,
       recap: extra.recap,

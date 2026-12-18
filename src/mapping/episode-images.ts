@@ -4,10 +4,10 @@ import type { Artwork } from './artworks.js';
  * Where an episode's `image` came from.
  *
  * - `tvdb` / `tmdb`: a real episode thumbnail from that provider.
- * - `series-background`: NOT a thumbnail. Jikan (MyAnimeList) has no episode
- *   images, so an episode that exists only because Jikan listed it carries the
- *   title's background artwork instead (TVDB's, else TMDB's). Clients that want
- *   to treat it differently from a real still can key on this value.
+ * - `series-background`: NOT a thumbnail. An episode that no provider has a real
+ *   still for (Jikan has no episode images at all, and TVDB/TMDB miss some)
+ *   carries the title's background artwork instead (TVDB's, else TMDB's).
+ *   Clients that want to treat it differently from a real still can key on this value.
  * - `anilist` / `kitsu` are reserved for sources that are not wired up yet
  *   (AniList `streamingEpisodes`, Kitsu `/anime/{id}/episodes`); nothing
  *   produces them today, so adding them later is not a response-shape change.
@@ -103,4 +103,22 @@ export function pickBackgroundImage(groups: Array<Artwork[] | null | undefined>)
     return ranked[0].url;
   }
   return null;
+}
+
+type BackgroundFillable = { image: string | null; imageSource?: EpisodeImageSource | null; synthetic?: boolean };
+
+/**
+ * Last step of the thumbnail chain: every episode that still has no image gets the
+ * title's background, labelled `series-background` so it is never mistaken for a real
+ * still. Order overall: own provider -> the other provider -> background -> null.
+ *
+ * - Episodes that already have an image are returned as they are.
+ * - Generated placeholders (`synthetic`) are skipped: they are deliberately empty.
+ * - With no background, the list comes back unchanged (same array) -- nothing is invented.
+ */
+export function fillMissingImagesWithBackground<T extends BackgroundFillable>(episodes: T[], background: string | null): T[] {
+  if (!hasImage(background)) return episodes;
+  return episodes.map((episode) =>
+    hasImage(episode.image) || episode.synthetic ? episode : { ...episode, image: background, imageSource: 'series-background' as const }
+  );
 }

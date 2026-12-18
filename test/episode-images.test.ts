@@ -1,4 +1,4 @@
-import { fillEpisodeImages, pickBackgroundImage } from '../src/mapping/episode-images.js';
+import { fillEpisodeImages, fillMissingImagesWithBackground, pickBackgroundImage } from '../src/mapping/episode-images.js';
 import type { Artwork } from '../src/mapping/artworks.js';
 
 let pass = 0;
@@ -114,6 +114,27 @@ console.log('pickBackgroundImage');
   check('then the wider one', pickBackgroundImage([[art('small', { width: 1280, height: 720 }), art('big')]]), 'big');
   check('a banner is still better than nothing', pickBackgroundImage([[art('banner', { width: 758, height: 140 })]]), 'banner');
   check('does not reorder its input', (() => { const group = [art('a', { score: 1 }), art('b', { score: 5 })]; pickBackgroundImage([group]); return group.map((x) => x.url); })(), ['a', 'b']);
+}
+
+console.log('fillMissingImagesWithBackground');
+{
+  const bg = 'https://img/bg.jpg';
+  const input = [
+    { number: 1, image: 'tvdb-1' as string | null, imageSource: 'tvdb' as const },
+    { number: 2, image: null as string | null, imageSource: null },
+    { number: 3, image: '   ' as string | null, imageSource: null },
+    { number: 4, image: null as string | null, imageSource: null, synthetic: true }
+  ];
+  const out = fillMissingImagesWithBackground(input, bg);
+  check('an episode with a real image is untouched', [out[0].image, out[0].imageSource], ['tvdb-1', 'tvdb']);
+  check('an imageless episode gets the background, labelled as such', [out[1].image, out[1].imageSource], [bg, 'series-background']);
+  check('a whitespace-only image counts as missing', [out[2].image, out[2].imageSource], [bg, 'series-background']);
+  check('generated placeholders stay empty', [out[3].image, out[3].imageSource], [null, null]);
+  check('no background -> same list back, nothing invented', fillMissingImagesWithBackground(input, null) === input, true);
+  check('blank background is no background', fillMissingImagesWithBackground(input, '  ') === input, true);
+  check('does not mutate its input', [input[1].image, input[1].imageSource], [null, null]);
+  const jikanAdded = fillMissingImagesWithBackground([{ number: 5, image: null as string | null, imageSource: null, source: 'jikan' }], bg);
+  check('an episode that came from Jikan is covered too', [jikanAdded[0].image, jikanAdded[0].imageSource], [bg, 'series-background']);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

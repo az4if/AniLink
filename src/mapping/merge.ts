@@ -12,7 +12,7 @@ import { buildTrailers } from './trailers.js';
 import { hashData } from './data-hash.js';
 import { applyJikan, generatePlaceholders, jikanAdditionLimit, summariseEpisodesSource, type JikanData, type JikanEpisode } from './episode-fill.js';
 import { Config } from '../config.js';
-import { fillEpisodeImages, pickBackgroundImage, type EpisodeImageCandidate, type EpisodeImageSource } from './episode-images.js';
+import { fillEpisodeImages, fillMissingImagesWithBackground, pickBackgroundImage, type EpisodeImageCandidate, type EpisodeImageSource } from './episode-images.js';
 import { fillFromOtherProviders, pickPrimaryIndex, resolveExpectedCount } from './provider-gapfill.js';
 
 type MappingDbRow = InferSelectModel<typeof schema.mapping>;
@@ -318,14 +318,17 @@ export async function remergeAnime(anidbId: number, freshTvdb?: TvdbSeriesData):
   // 1) Jikan: filler/recap flags for everything it lists, plus blanks and missing numbers. This is
   //    what supplies the episodes of a title neither TVDB nor TMDB has any for. An airing show is
   //    only ever filled up to its feed's progress (jikanAdditionLimit), so it never runs ahead of it.
-  //    Jikan has no thumbnails: the episodes it adds get the title's background (TVDB's, else TMDB's).
   const withJikan = applyJikan(capped, cached.jikan, {
     upTo: jikanAdditionLimit({ airing: row.airing, episodeProgress: row.episodeProgress, expectedCount: expectedEpisodeCount }),
-    fillContent: Config.episodes.fillFromJikan,
-    backgroundImage: pickBackgroundImage([tvdb?.artworks, tmdb?.artworks])
+    fillContent: Config.episodes.fillFromJikan
   });
+  // 1b) Thumbnails, last link of the chain (own provider -> other provider -> background): every
+  //     episode that still has no image -- Jikan's have none, TVDB/TMDB miss some -- gets the title's
+  //     background (TVDB's, else TMDB's), labelled imageSource 'series-background'. Runs before the
+  //     placeholders so those stay deliberately empty.
+  const withImages = fillMissingImagesWithBackground(withJikan, pickBackgroundImage([tvdb?.artworks, tmdb?.artworks]));
   // 2) placeholders for whatever is still missing, FINISHED only and off unless enabled.
-  const episodes = generatePlaceholders(withJikan, {
+  const episodes = generatePlaceholders(withImages, {
     enabled: Config.episodes.placeholders,
     status,
     format: anilist?.format ?? catalog?.type ?? row.type ?? null,

@@ -85,18 +85,10 @@ console.log('applyJikan: fill');
 
 console.log('applyJikan: episodes only Jikan has (no TVDB/TMDB episodes)');
 {
-  const bg = 'https://img/bg.jpg';
-  const only = applyJikan([], jikan([jk(1), jk(2), jk(3)]), { upTo: 3, fillContent: true, backgroundImage: bg });
-  check('Jikan-only episodes carry the background as their image, labelled as such', only.map((e) => [e.image, e.imageSource, e.source]), [[bg, 'series-background', 'jikan'], [bg, 'series-background', 'jikan'], [bg, 'series-background', 'jikan']]);
-  const noBg = applyJikan([], jikan([jk(1)]), { upTo: 1, fillContent: true, backgroundImage: null });
-  check('no background available -> image and imageSource stay null', [noBg[0].image, noBg[0].imageSource], [null, null]);
-  const unset = applyJikan([], jikan([jk(1)]), { upTo: 1, fillContent: true });
-  check('backgroundImage option is optional', [unset[0].image, unset[0].imageSource], [null, null]);
-  const mixed = applyJikan([ep(1, { image: 'tvdb-1', imageSource: 'tvdb' })], jikan([jk(1), jk(2)]), { upTo: 2, fillContent: true, backgroundImage: bg });
+  const only = applyJikan([], jikan([jk(1), jk(2), jk(3)]), { upTo: 3, fillContent: true });
+  check('Jikan-only episodes are added tagged jikan, with no image of their own', only.map((e) => [e.source, e.image, e.imageSource]), [['jikan', null, null], ['jikan', null, null], ['jikan', null, null]]);
+  const mixed = applyJikan([ep(1, { image: 'tvdb-1', imageSource: 'tvdb' })], jikan([jk(1), jk(2)]), { upTo: 2, fillContent: true });
   check('a real provider episode keeps its own thumbnail', [mixed[0].image, mixed[0].imageSource], ['tvdb-1', 'tvdb']);
-  check('only the episode Jikan added gets the background', [mixed[1].image, mixed[1].imageSource], [bg, 'series-background']);
-  const noImage = applyJikan([ep(1)], jikan([jk(1)]), { upTo: 1, fillContent: true, backgroundImage: bg });
-  check('a provider episode without a thumbnail is NOT given the background', [noImage[0].image, noImage[0].imageSource ?? null], [null, null]);
   const bounded = applyJikan([], jikan([jk(1), jk(2), jk(3), jk(4)]), { upTo: 2, fillContent: true });
   check('nothing is added past the limit', numbers(bounded), [1, 2]);
   const off = applyJikan([], jikan([jk(1), jk(2)]), { upTo: 2, fillContent: false });

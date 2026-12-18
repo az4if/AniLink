@@ -247,7 +247,9 @@ tmdb). An episode that still has none -- Jikan has no episode images at all,
 and TVDB/TMDB miss some -- carries the title's background image (TVDB's, else
 TMDB's) and `imageSource: "series-background"`, so a client can tell it from a
 real still. If there is no background either, both fields are `null` --
-nothing is invented. Generated placeholders (off by default) never get an image.
+nothing is invented. Generated placeholders (off by default) get this too, and
+carry the title's description as their `overview`; they stay marked
+`synthetic: true`.
 
 `trailers` holds links (not video files) from AniList, TMDB and TVDB, best
 first. `scope` is `entry` (AniList's own, or the mapped TMDB movie), `season`
@@ -324,7 +326,7 @@ cover its holes. Every provider's list is already in the same canonical
 | TMDB (next to TVDB) | A blank title (`TBA` / `Episode 7` count as blank), overview or air date is taken from TMDB when it has it. A number TVDB lacks is added from TMDB. Its season/episode come from the nearest real episode of the base, never from TMDB's own numbering. | `filled.<field>` / `source: "tmdb"` |
 | Jikan (MyAnimeList) | Filler/recap flags on every episode it lists. Blanks and missing numbers are filled too, and when neither TVDB nor TMDB has episodes Jikan supplies the whole list. A FINISHED title is filled up to its total; an airing one only up to the aired-so-far count. Jikan has no thumbnails (see the next row). | `filler`, `recap`, `filled`, `source: "jikan"` |
 | Background image | Last link of the thumbnail chain: every episode still without an image gets the title's background (TVDB's, else TMDB's). | `imageSource: "series-background"` |
-| Placeholders | Last resort, FINISHED only, **off by default**. | `synthetic: true`, `source: "generated"` |
+| Placeholders | Last resort, FINISHED only, **off by default**. They get the title's description and the background image above, so they are never blank. | `synthetic: true`, `source: "generated"` |
 
 Nothing a provider already has is ever replaced. How far the lists may grow or
 shrink is bounded by the episode total: AniList's, else (FINISHED titles only)

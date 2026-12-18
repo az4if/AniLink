@@ -129,7 +129,7 @@ console.log('fillMissingImagesWithBackground');
   check('an episode with a real image is untouched', [out[0].image, out[0].imageSource], ['tvdb-1', 'tvdb']);
   check('an imageless episode gets the background, labelled as such', [out[1].image, out[1].imageSource], [bg, 'series-background']);
   check('a whitespace-only image counts as missing', [out[2].image, out[2].imageSource], [bg, 'series-background']);
-  check('generated placeholders stay empty', [out[3].image, out[3].imageSource], [null, null]);
+  check('generated placeholders are covered too', [out[3].image, out[3].imageSource], [bg, 'series-background']);
   check('no background -> same list back, nothing invented', fillMissingImagesWithBackground(input, null) === input, true);
   check('blank background is no background', fillMissingImagesWithBackground(input, '  ') === input, true);
   check('does not mutate its input', [input[1].image, input[1].imageSource], [null, null]);

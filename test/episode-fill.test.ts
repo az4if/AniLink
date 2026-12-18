@@ -1,6 +1,7 @@
 import {
   applyJikan,
   estimateAiredDate,
+  fillPlaceholderOverviews,
   jikanAdditionLimit,
   generatePlaceholders,
   isPlaceholderTitle,
@@ -133,6 +134,19 @@ console.log('generatePlaceholders');
   check('movie gets one entry on the release date', [numbers(movie), movie[0].title, movie[0].aired], [[1], null, '2020-04-04']);
   const bigMovie = generatePlaceholders([], { ...base, format: 'MOVIE', expectedCount: 3 });
   check('a movie is a single entry whatever the total says', numbers(bigMovie), [1]);
+}
+
+console.log('fillPlaceholderOverviews');
+{
+  const desc = 'Title description.';
+  const mixed = [ep(1), ep(2, { overview: null, synthetic: true, source: 'generated' }), ep(3, { overview: null }), ep(4, { overview: 'own', synthetic: true })];
+  const out = fillPlaceholderOverviews(mixed, desc);
+  check('a placeholder with no overview gets the title description', out[1].overview, desc);
+  check('it stays flagged as filler', [out[1].synthetic, out[1].source], [true, 'generated']);
+  check('a real episode is never given it, even with a blank overview', [out[0].overview, out[2].overview], ['plot', null]);
+  check('an overview a placeholder already has is kept', out[3].overview, 'own');
+  check('no description -> same list back', fillPlaceholderOverviews(mixed, null) === mixed && fillPlaceholderOverviews(mixed, '  ') === mixed, true);
+  check('does not mutate its input', mixed[1].overview, null);
 }
 
 console.log('summariseEpisodesSource');

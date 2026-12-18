@@ -234,9 +234,10 @@ export function estimateAiredDate(number: number, total: number, format: string 
 
 /**
  * Last resort for a FINISHED title: invents a placeholder for every number up to
- * AniList's total that no provider could supply. Placeholders carry no image and
- * no description (they are `synthetic`, so the API/client can substitute the
- * title's own), and an estimated date is flagged `airedEstimated`.
+ * AniList's total that no provider could supply. They leave here with no image and no
+ * description; the merge then gives them the title's background (fillMissingImagesWithBackground)
+ * and description (fillPlaceholderOverviews). They stay flagged `synthetic`, and an estimated
+ * date is flagged `airedEstimated`.
  */
 export function generatePlaceholders(episodes: MergedEpisode[], context: PlaceholderContext): MergedEpisode[] {
   if (!context.enabled || context.status !== 'FINISHED') return episodes;
@@ -274,6 +275,17 @@ export function generatePlaceholders(episodes: MergedEpisode[], context: Placeho
   }
   if (additions.length === 0) return episodes;
   return [...episodes, ...additions].sort((a, b) => a.number - b.number);
+}
+
+/**
+ * A generated placeholder has no description of its own, so it carries the title's.
+ * Only `synthetic` episodes are touched, and only when their overview is blank; real
+ * episodes (even ones with a blank overview) are never given the title's description.
+ * With no title description the list comes back unchanged (same array).
+ */
+export function fillPlaceholderOverviews(episodes: MergedEpisode[], description: string | null): MergedEpisode[] {
+  if (isBlank(description)) return episodes;
+  return episodes.map((episode) => (episode.synthetic && isBlank(episode.overview) ? { ...episode, overview: description } : episode));
 }
 
 export type EpisodesSource = 'none' | 'provider' | 'mixed' | 'generated';

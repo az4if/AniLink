@@ -105,7 +105,7 @@ export function pickBackgroundImage(groups: Array<Artwork[] | null | undefined>)
   return null;
 }
 
-type BackgroundFillable = { image: string | null; imageSource?: EpisodeImageSource | null; synthetic?: boolean };
+type BackgroundFillable = { image: string | null; imageSource?: EpisodeImageSource | null };
 
 /**
  * Last step of the thumbnail chain: every episode that still has no image gets the
@@ -113,12 +113,12 @@ type BackgroundFillable = { image: string | null; imageSource?: EpisodeImageSour
  * still. Order overall: own provider -> the other provider -> background -> null.
  *
  * - Episodes that already have an image are returned as they are.
- * - Generated placeholders (`synthetic`) are skipped: they are deliberately empty.
+ * - Generated placeholders are covered too: they leave generatePlaceholders without an image.
  * - With no background, the list comes back unchanged (same array) -- nothing is invented.
  */
 export function fillMissingImagesWithBackground<T extends BackgroundFillable>(episodes: T[], background: string | null): T[] {
   if (!hasImage(background)) return episodes;
   return episodes.map((episode) =>
-    hasImage(episode.image) || episode.synthetic ? episode : { ...episode, image: background, imageSource: 'series-background' as const }
+    hasImage(episode.image) ? episode : { ...episode, image: background, imageSource: 'series-background' as const }
   );
 }

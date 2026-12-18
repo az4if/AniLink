@@ -10,7 +10,7 @@ import type { AniListMedia } from './anilist-client.js';
 import { uniqueArtworks } from './artworks.js';
 import { buildTrailers } from './trailers.js';
 import { hashData } from './data-hash.js';
-import { applyJikan, generatePlaceholders, jikanAdditionLimit, summariseEpisodesSource, type JikanData, type JikanEpisode } from './episode-fill.js';
+import { applyJikan, fillPlaceholderOverviews, generatePlaceholders, jikanAdditionLimit, summariseEpisodesSource, type JikanData, type JikanEpisode } from './episode-fill.js';
 import { Config } from '../config.js';
 import { fillEpisodeImages, fillMissingImagesWithBackground, pickBackgroundImage, type EpisodeImageCandidate, type EpisodeImageSource } from './episode-images.js';
 import { fillFromOtherProviders, pickPrimaryIndex, resolveExpectedCount } from './provider-gapfill.js';
@@ -293,6 +293,9 @@ export async function remergeAnime(anidbId: number, freshTvdb?: TvdbSeriesData):
     imageCandidates.filter((_, index) => index !== primaryIndex)
   );
 
+  // The title's description: the base provider's, else the other one's. Placeholders reuse it below.
+  const description = firstText(primary?.overview, tvdb && tmdb ? tmdb.overview : null);
+
   // Status and total: AniList first; a title AniList lacks (or has no total for) falls back to the
   // offline catalog, then the size of a complete Jikan list. Only AniList's total may CUT a provider
   // list; a fallback total only bounds what may be added, so a wrong catalog count can never drop
@@ -322,13 +325,8 @@ export async function remergeAnime(anidbId: number, freshTvdb?: TvdbSeriesData):
     upTo: jikanAdditionLimit({ airing: row.airing, episodeProgress: row.episodeProgress, expectedCount: expectedEpisodeCount }),
     fillContent: Config.episodes.fillFromJikan
   });
-  // 1b) Thumbnails, last link of the chain (own provider -> other provider -> background): every
-  //     episode that still has no image -- Jikan's have none, TVDB/TMDB miss some -- gets the title's
-  //     background (TVDB's, else TMDB's), labelled imageSource 'series-background'. Runs before the
-  //     placeholders so those stay deliberately empty.
-  const withImages = fillMissingImagesWithBackground(withJikan, pickBackgroundImage([tvdb?.artworks, tmdb?.artworks]));
   // 2) placeholders for whatever is still missing, FINISHED only and off unless enabled.
-  const episodes = generatePlaceholders(withImages, {
+  const withPlaceholders = generatePlaceholders(withJikan, {
     enabled: Config.episodes.placeholders,
     status,
     format: anilist?.format ?? catalog?.type ?? row.type ?? null,
@@ -336,6 +334,14 @@ export async function remergeAnime(anidbId: number, freshTvdb?: TvdbSeriesData):
     startDate: (anilist?.raw as { startDate?: unknown } | undefined)?.startDate ?? null,
     endDate: (anilist?.raw as { endDate?: unknown } | undefined)?.endDate ?? null
   });
+  // 3) Last links of the chain, for every episode that still lacks them -- Jikan's and the generated
+  //    placeholders have neither, TVDB/TMDB miss some images: the thumbnail falls back to the title's
+  //    background (TVDB's, else TMDB's, imageSource 'series-background'); a placeholder carries the
+  //    title's description. Real data is never replaced, and `synthetic`/`source` keep saying what is filler.
+  const episodes = fillPlaceholderOverviews(
+    fillMissingImagesWithBackground(withPlaceholders, pickBackgroundImage([tvdb?.artworks, tmdb?.artworks])),
+    description
+  );
   // Validation counts REAL episodes only: a list padded with placeholders must
   // still read as 'partial', otherwise the filler would hide the very gap it covers.
   const realEpisodeCount = episodes.filter((episode) => !episode.synthetic).length;
@@ -363,7 +369,7 @@ export async function remergeAnime(anidbId: number, freshTvdb?: TvdbSeriesData):
     title: aniZip?.titles.en ?? aniZip?.titles['x-jat'] ?? aniZip?.titles.ja ?? row.title ?? catalog?.title ?? null,
     titles: aniZip?.titles ?? {},
     // The base provider's value, else the other one's, else ani.zip's poster, else the catalog's.
-    description: firstText(primary?.overview, tvdb && tmdb ? tmdb.overview : null),
+    description,
     image: firstText(primary?.image, tvdb && tmdb ? tmdb.image : null, fallbackImage, catalog?.picture),
     episodes,
     episodesSource: summariseEpisodesSource(episodes),

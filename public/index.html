@@ -268,7 +268,7 @@ function render(d){
 
 function epCard(e){
   const img=safeUrl(e.image),gen=e.synthetic||e.source==='generated';
-  const date=e.aired?(e.airedEstimated?'<span title="estimated from the title\'s start and end dates">~'+esc(e.aired)+'</span>':esc(e.aired)):'';
+  const date=e.aired?(e.airedEstimated?'<span title="estimated from the title\'s start and end dates">'+esc(e.aired)+'</span>':esc(e.aired)):'';
   const pills=(e.filler===true?'<span class="pill f">Filler</span>':'')+(e.recap===true?'<span class="pill r">Recap</span>':'');
   return '<div class="ep'+(gen?' dim':'')+'">'+(img?'<img loading="lazy" src="'+esc(img)+'" alt="">':'')+'<div><span class="n">'+(e.season!=null?'S'+e.season+'·':'')+'E'+esc(e.episode??e.number)+'</span>'+pills+'<h3>'+esc(e.titleEn||e.title)+'</h3><span class="meta">'+date+(e.runtime?' · '+e.runtime+'m':'')+(e.rating?' · ★ '+e.rating:'')+(e.source==='jikan'?' · from MAL':'')+(gen?' · placeholder':'')+'</span><p>'+esc(e.overviewEn||e.summary||e.overview||'')+'</p></div></div>';
 }

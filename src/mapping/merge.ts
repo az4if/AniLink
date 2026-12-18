@@ -293,6 +293,13 @@ export async function remergeAnime(anidbId: number, freshTvdb?: TvdbSeriesData):
     imageCandidates.filter((_, index) => index !== primaryIndex)
   );
 
+  // The anime's name (also the public `title`): placeholders use it in their titles below.
+  const title = aniZip?.titles.en ?? aniZip?.titles['x-jat'] ?? aniZip?.titles.ja ?? row.title ?? catalog?.title ?? null;
+  // Names for the placeholder titles: `title` carries the Japanese name, `titleEn` the English one.
+  // Without a Japanese name `title` falls back to the general title; without an English name `titleEn`
+  // falls back to the romaji name, then to the general title.
+  const placeholderTitleJa = firstText(aniZip?.titles.ja, anilist?.title.native, title);
+  const placeholderTitleEn = firstText(aniZip?.titles.en, anilist?.title.english, aniZip?.titles['x-jat'], anilist?.title.romaji, title);
   // The title's description: the base provider's, else the other one's. Placeholders reuse it below.
   const description = firstText(primary?.overview, tvdb && tmdb ? tmdb.overview : null);
 
@@ -331,6 +338,8 @@ export async function remergeAnime(anidbId: number, freshTvdb?: TvdbSeriesData):
     status,
     format: anilist?.format ?? catalog?.type ?? row.type ?? null,
     expectedCount: expectedEpisodeCount,
+    animeTitleJa: placeholderTitleJa,
+    animeTitleEn: placeholderTitleEn,
     startDate: (anilist?.raw as { startDate?: unknown } | undefined)?.startDate ?? null,
     endDate: (anilist?.raw as { endDate?: unknown } | undefined)?.endDate ?? null
   });
@@ -366,7 +375,7 @@ export async function remergeAnime(anidbId: number, freshTvdb?: TvdbSeriesData):
     }));
   const data = {
     ...buildMappingResponse(row),
-    title: aniZip?.titles.en ?? aniZip?.titles['x-jat'] ?? aniZip?.titles.ja ?? row.title ?? catalog?.title ?? null,
+    title,
     titles: aniZip?.titles ?? {},
     // The base provider's value, else the other one's, else ani.zip's poster, else the catalog's.
     description,

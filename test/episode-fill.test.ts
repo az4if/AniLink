@@ -132,6 +132,15 @@ console.log('generatePlaceholders');
   check('partial start date, no date and no estimate flag', noDate.map((e) => [e.aired, e.airedEstimated ?? null]), [[null, null], [null, null]]);
   const movie = generatePlaceholders([], { ...base, format: 'MOVIE', expectedCount: 1 });
   check('movie gets one entry on the release date', [numbers(movie), movie[0].title, movie[0].aired], [[1], null, '2020-04-04']);
+  const named = { ...base, animeTitleJa: 'もののけ姫', animeTitleEn: 'Princess Mononoke' };
+  const series = generatePlaceholders([ep(1)], { ...named, expectedCount: 3 });
+  check('non-movie: title is Japanese, titleEn is English', series.slice(1).map((e) => [e.title, e.titleEn]), [['Episode 2 - もののけ姫', 'Episode 2 - Princess Mononoke'], ['Episode 3 - もののけ姫', 'Episode 3 - Princess Mononoke']]);
+  check('real episodes keep their own title', series[0].title, 'Real 1');
+  const namedMovie = generatePlaceholders([], { ...named, format: 'MOVIE', expectedCount: 1 });
+  check('movie: "Movie: <name>" in both languages', [namedMovie[0].title, namedMovie[0].titleEn], ['Movie: もののけ姫', 'Movie: Princess Mononoke']);
+  const onlyEn = generatePlaceholders([], { ...base, animeTitleEn: 'Frieren', expectedCount: 1 });
+  check('a missing Japanese name leaves title name-less, titleEn still named', [onlyEn[0].title, onlyEn[0].titleEn], ['Episode 1', 'Episode 1 - Frieren']);
+  check('blank name is the same as no name', [generatePlaceholders([], { ...base, animeTitleJa: '  ', expectedCount: 1 })[0].title, generatePlaceholders([], { ...base, animeTitleJa: null, animeTitleEn: null, format: 'MOVIE', expectedCount: 1 })[0].titleEn], ['Episode 1', null]);
   const bigMovie = generatePlaceholders([], { ...base, format: 'MOVIE', expectedCount: 3 });
   check('a movie is a single entry whatever the total says', numbers(bigMovie), [1]);
 }

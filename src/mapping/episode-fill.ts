@@ -185,6 +185,10 @@ export type PlaceholderContext = {
   /** AniList format: TV, TV_SHORT, MOVIE, ONA, OVA, SPECIAL, ... */
   format: string | null;
   expectedCount: number | null;
+  /** The anime's Japanese name: goes into the placeholder's `title`. null/absent leaves it name-less. */
+  animeTitleJa?: string | null;
+  /** The anime's English name: goes into the placeholder's `titleEn`. null/absent leaves it name-less. */
+  animeTitleEn?: string | null;
   /** AniList's raw fuzzy dates ({ year, month, day }); a partial date is never turned into a day. */
   startDate: unknown;
   endDate: unknown;
@@ -235,7 +239,7 @@ export function estimateAiredDate(number: number, total: number, format: string 
 /**
  * Last resort for a FINISHED title: invents a placeholder for every number up to
  * AniList's total that no provider could supply. They leave here with no image and no
- * description; the merge then gives them the title's background (fillMissingImagesWithBackground)
+ * description (and carry a generated title, see below); the merge then gives them the title's background (fillMissingImagesWithBackground)
  * and description (fillPlaceholderOverviews). They stay flagged `synthetic`, and an estimated
  * date is flagged `airedEstimated`.
  */
@@ -246,6 +250,11 @@ export function generatePlaceholders(episodes: MergedEpisode[], context: Placeho
 
   const have = new Set(episodes.map((episode) => episode.number));
   const isMovie = context.format === 'MOVIE';
+  const nameJa = context.animeTitleJa?.trim() || null;
+  const nameEn = context.animeTitleEn?.trim() || null;
+  // Movie: "Movie: <name>"; anything else: "Episode <n> - <name>". Without a name: no title / "Episode <n>".
+  const label = (number: number, name: string | null): string | null =>
+    isMovie ? (name ? `Movie: ${name}` : null) : name ? `Episode ${number} - ${name}` : `Episode ${number}`;
   const additions: MergedEpisode[] = [];
   const last = isMovie ? 1 : total;
   for (let number = 1; number <= last; number++) {
@@ -259,8 +268,8 @@ export function generatePlaceholders(episodes: MergedEpisode[], context: Placeho
       season: anchor?.season ?? 1,
       episode: anchor ? number + (anchor.episode - anchor.number) : number,
       absoluteNumber: null,
-      title: isMovie ? null : `Episode ${number}`,
-      titleEn: null,
+      title: label(number, nameJa),
+      titleEn: label(number, nameEn),
       overview: null,
       overviewEn: null,
       aired,

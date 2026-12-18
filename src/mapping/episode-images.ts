@@ -1,15 +1,20 @@
+import type { Artwork } from './artworks.js';
+
 /**
- * Which provider an episode thumbnail came from.
+ * Where an episode's `image` came from.
  *
- * `anilist` and `kitsu` are reserved for the next two sources (AniList
- * `streamingEpisodes`, Kitsu `/anime/{id}/episodes`) -- nothing produces them
- * yet, but the public contract can already name them so adding a source later
- * is not a response-shape change. `ani-zip` is the only value beyond the four
- * the API advertises: ani.zip's episode images are usually TVDB-hosted URLs,
- * but ani.zip is the provider that actually served them, which matches how
- * `artworks[].source` already labels them.
+ * - `tvdb` / `tmdb`: a real episode thumbnail from that provider.
+ * - `series-background`: NOT a thumbnail. Jikan (MyAnimeList) has no episode
+ *   images, so an episode that exists only because Jikan listed it carries the
+ *   title's background artwork instead (TVDB's, else TMDB's). Clients that want
+ *   to treat it differently from a real still can key on this value.
+ * - `anilist` / `kitsu` are reserved for sources that are not wired up yet
+ *   (AniList `streamingEpisodes`, Kitsu `/anime/{id}/episodes`); nothing
+ *   produces them today, so adding them later is not a response-shape change.
+ *
+ * ani.zip is deliberately not a source of episode data any more.
  */
-export type EpisodeImageSource = 'tvdb' | 'tmdb' | 'anilist' | 'kitsu' | 'ani-zip';
+export type EpisodeImageSource = 'tvdb' | 'tmdb' | 'anilist' | 'kitsu' | 'series-background';
 
 /** One provider's episode list, tagged with who it is. */
 export type EpisodeImageCandidate<T extends EpisodeImageLike> = {
@@ -64,4 +69,38 @@ export function fillEpisodeImages<T extends EpisodeImageLike>(
     }
     return { ...episode, image: null, imageSource: null };
   });
+}
+
+/** A banner strip (e.g. TVDB's 758x140) is far too wide to stand in for an episode still. */
+const BANNER_RATIO = 2.4;
+
+function isBanner(artwork: Artwork): boolean {
+  return artwork.width !== null && artwork.height !== null && artwork.height > 0 && artwork.width / artwork.height > BANNER_RATIO;
+}
+
+/**
+ * The title's background image, used as the thumbnail of episodes that only Jikan
+ * supplied (Jikan has no episode images).
+ *
+ * `groups` are artwork lists in provider order -- TVDB first, then TMDB -- and the
+ * FIRST group that has a usable background wins, so TVDB stays preferred exactly
+ * like it is for episodes. Inside a group: real backdrops before banner strips,
+ * then artwork without baked-in text, then the best provider score, then the
+ * widest. ani.zip is not consulted. Returns null when nobody has one -- nothing
+ * is invented, clients decide what to show.
+ */
+export function pickBackgroundImage(groups: Array<Artwork[] | null | undefined>): string | null {
+  for (const group of groups) {
+    const candidates = (group ?? []).filter((artwork) => artwork.type === 'background' && hasImage(artwork.url));
+    if (candidates.length === 0) continue;
+    const ranked = [...candidates].sort(
+      (a, b) =>
+        Number(isBanner(a)) - Number(isBanner(b)) ||
+        Number(a.includesText === true) - Number(b.includesText === true) ||
+        (b.score ?? -Infinity) - (a.score ?? -Infinity) ||
+        (b.width ?? 0) - (a.width ?? 0)
+    );
+    return ranked[0].url;
+  }
+  return null;
 }

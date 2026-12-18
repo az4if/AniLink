@@ -22,7 +22,7 @@ The remote mapping sources are static downloads; the optional local
 | `anime.json` (anime-and-manga/lists) | anilist/mal id, freshness-only -- fills gaps Fribb hasn't caught up on yet, never overwrites |
 | `anime-airing.json` (anime-and-manga/lists) | `airing` / `episodeProgress` / `nextEpisodeAt`, currently-airing shows only |
 | local `ani.zip` | optional AniDB cross-reference seed/gap-fill; the complete original JSON records are retained in `ani_zip_cache` |
-| `api.ani.zip` | remote multilingual titles, provider-ID gap fills, direct AniDB/TVDB episode metadata, and artwork; raw responses remain separately cached |
+| `api.ani.zip` | remote multilingual titles, provider-ID gap fills, and artwork (its episode data is not used); raw responses remain separately cached |
 | AniList GraphQL | episode totals, airing/release dates, titles and relation graph; normalized records remain in `anilist_cache` |
 | `anime-offline-database.jsonl` (cedya77/anime-offline-database) | the `catalog_entry` table: ~38k titles keyed by AniList/MAL/Kitsu/... (about 60% have no AniDB id), fallback poster, synonyms, tags, studios; also gap-fills empty id columns on `mapping`. Maintained continuation of the archived manami-project dataset. |
 
@@ -136,7 +136,7 @@ Once on, these independent lanes:
    records related seasons, OVAs, ONAs and specials without auto-merging
    them. The final stage
    supplies localized titles, direct episode mappings, artwork, and mapping
-   gap fills. If neither provider ID exists, only the ani.zip stage runs,
+   gap fills (never episodes). If neither provider ID exists, only the ani.zip stage runs,
    using the AniDB ID as the fallback lookup. `PROVIDER_FULL_SYNC_HOURS`
    runs that exact same pipeline for the full catalog.
 
@@ -204,8 +204,8 @@ related entries remain separate candidates with no inferred episode range.
 This makes a combined franchise reviewable and prevents count/date heuristics
 from incorrectly appending a sequel or special to the main episode list.
 
-For titles with neither a TVDB nor TMDB mapping, ani.zip provides the
-episode fallback. Related specials are indexed as references but still do
+Episodes come from TVDB, then TMDB, then Jikan (MyAnimeList); ani.zip is not
+an episode source. Related specials are indexed as references but still do
 not receive fabricated regular-episode positions.
 
 ## Testing

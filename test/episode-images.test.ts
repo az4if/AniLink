@@ -1,4 +1,5 @@
-import { fillEpisodeImages } from '../src/mapping/episode-images.js';
+import { fillEpisodeImages, pickBackgroundImage } from '../src/mapping/episode-images.js';
+import type { Artwork } from '../src/mapping/artworks.js';
 
 let pass = 0;
 let fail = 0;
@@ -35,11 +36,11 @@ console.log('fillEpisodeImages');
     { source: 'tvdb', episodes: [ep(1, null), ep(2, null), ep(3, null)] },
     [
       { source: 'tmdb', episodes: [ep(1, 'tmdb-1'), ep(2, null)] },
-      { source: 'ani-zip', episodes: [ep(1, 'az-1'), ep(2, 'az-2')] }
+      { source: 'kitsu', episodes: [ep(1, 'kt-1'), ep(2, 'kt-2')] }
     ]
   );
   check('first fallback with an image wins', [out[0].image, out[0].imageSource], ['tmdb-1', 'tmdb']);
-  check('falls through to the next fallback when the first has none', [out[1].image, out[1].imageSource], ['az-2', 'ani-zip']);
+  check('falls through to the next fallback when the first has none', [out[1].image, out[1].imageSource], ['kt-2', 'kitsu']);
   check('nobody has one -> image and imageSource both null', [out[2].image, out[2].imageSource], [null, null]);
 }
 
@@ -95,6 +96,24 @@ console.log('fillEpisodeImages');
   const input = ep(1, null);
   fillEpisodeImages({ source: 'tvdb', episodes: [input] }, [{ source: 'tmdb', episodes: [ep(1, 'tmdb-1')] }]);
   check('input episode objects are not mutated', input, { number: 1, image: null });
+}
+
+console.log('pickBackgroundImage');
+{
+  const art = (url: string, extra: Partial<Artwork> = {}): Artwork => ({
+    url, thumbnail: null, width: 1920, height: 1080, language: null, type: 'background', source: 'tvdb', providerType: null, score: null, includesText: false, ...extra
+  });
+  check('TVDB wins over TMDB when it has a background', pickBackgroundImage([[art('tvdb-bg')], [art('tmdb-bg', { source: 'tmdb' })]]), 'tvdb-bg');
+  check('TMDB is used when TVDB has none', pickBackgroundImage([[art('tvdb-poster', { type: 'poster' })], [art('tmdb-bg', { source: 'tmdb' })]]), 'tmdb-bg');
+  check('missing / undefined groups are skipped', pickBackgroundImage([undefined, null, [art('tmdb-bg')]]), 'tmdb-bg');
+  check('only posters/logos -> null, nothing is invented', pickBackgroundImage([[art('p', { type: 'poster' }), art('l', { type: 'logo' })], []]), null);
+  check('blank urls are ignored', pickBackgroundImage([[art('  ')], [art('ok')]]), 'ok');
+  check('a banner strip loses to a real backdrop', pickBackgroundImage([[art('banner', { width: 758, height: 140, score: 99 }), art('backdrop', { score: 1 })]]), 'backdrop');
+  check('textless beats artwork with baked-in text', pickBackgroundImage([[art('texty', { includesText: true, score: 99 }), art('clean', { score: 1 })]]), 'clean');
+  check('then the higher score', pickBackgroundImage([[art('low', { score: 1 }), art('high', { score: 9 })]]), 'high');
+  check('then the wider one', pickBackgroundImage([[art('small', { width: 1280, height: 720 }), art('big')]]), 'big');
+  check('a banner is still better than nothing', pickBackgroundImage([[art('banner', { width: 758, height: 140 })]]), 'banner');
+  check('does not reorder its input', (() => { const group = [art('a', { score: 1 }), art('b', { score: 5 })]; pickBackgroundImage([group]); return group.map((x) => x.url); })(), ['a', 'b']);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

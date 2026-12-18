@@ -1,6 +1,7 @@
 import {
   applyJikan,
   estimateAiredDate,
+  jikanAdditionLimit,
   generatePlaceholders,
   isPlaceholderTitle,
   parseMalDate,
@@ -56,17 +57,17 @@ check('real title', isPlaceholderTitle('The Wait is Over!'), false);
 
 console.log('applyJikan: flags');
 {
-  const out = applyJikan([ep(1), ep(2), ep(3)], jikan([jk(1), jk(2, { filler: true }), jk(9, { recap: true })]), { expectedCount: 3, fillContent: false });
+  const out = applyJikan([ep(1), ep(2), ep(3)], jikan([jk(1), jk(2, { filler: true }), jk(9, { recap: true })]), { upTo: 3, fillContent: false });
   check('flags set where Jikan lists the episode', out.map((e) => [e.filler, e.recap]), [[false, false], [true, false], [null, null]]);
   check('content untouched without fillContent', out.map((e) => e.title), ['Real 1', 'Real 2', 'Real 3']);
   check('no episodes added without fillContent', numbers(out), [1, 2, 3]);
-  check('no jikan data returns the same list', applyJikan([ep(1)], null, { expectedCount: 1, fillContent: true }).length, 1);
+  check('no jikan data returns the same list', applyJikan([ep(1)], null, { upTo: 1, fillContent: true }).length, 1);
 }
 
 console.log('applyJikan: fill');
 {
   const providers = [ep(1, { title: 'Episode 1', aired: null, overview: null }), ep(2), ep(5, { season: 2, episode: 3 })];
-  const out = applyJikan(providers, jikan([jk(1, { synopsis: 'mal plot', titleJapanese: 'ja1' }), jk(2), jk(3), jk(4), jk(6)]), { expectedCount: 5, fillContent: true });
+  const out = applyJikan(providers, jikan([jk(1, { synopsis: 'mal plot', titleJapanese: 'ja1' }), jk(2), jk(3), jk(4), jk(6)]), { upTo: 5, fillContent: true });
   check('placeholder title, blank date and overview filled', [out[0].title, out[0].aired, out[0].overview], ['MAL 1', '2019-03-01', 'mal plot']);
   check('filled fields are recorded', out[0].filled, { title: 'jikan', aired: 'jikan', overview: 'jikan' });
   check('japanese title kept', out[0].titles, { ja: 'ja1' });
@@ -76,10 +77,40 @@ console.log('applyJikan: fill');
   // nearest real neighbour for 3 and 4 is episode 2 (season 1, offset 0)
   check('added episode copies season/offset of the nearest real episode', [out[2].season, out[2].episode], [1, 3]);
   check('numbers Jikan lacks stay missing', out.find((e) => e.number === 5)?.title, 'Real 5');
-  const noTotal = applyJikan([ep(1)], jikan([jk(1), jk(2)]), { expectedCount: null, fillContent: true });
-  check('no expected total, nothing is added', numbers(noTotal), [1]);
-  const only = applyJikan([], jikan([jk(1), jk(2)]), { expectedCount: 2, fillContent: true });
-  check('completely missing list is built from Jikan', [numbers(only), only[0].season, only[0].episode], [[1, 2], 1, 1]);
+  const noTotal = applyJikan([ep(1)], jikan([jk(1), jk(2)]), { upTo: null, fillContent: true });
+  check('no limit, nothing is added', numbers(noTotal), [1]);
+  const only = applyJikan([], jikan([jk(1), jk(2)]), { upTo: 2, fillContent: true });
+  check('completely missing list (TVDB and TMDB both empty) is built from Jikan', [numbers(only), only[0].season, only[0].episode], [[1, 2], 1, 1]);
+}
+
+console.log('applyJikan: episodes only Jikan has (no TVDB/TMDB episodes)');
+{
+  const bg = 'https://img/bg.jpg';
+  const only = applyJikan([], jikan([jk(1), jk(2), jk(3)]), { upTo: 3, fillContent: true, backgroundImage: bg });
+  check('Jikan-only episodes carry the background as their image, labelled as such', only.map((e) => [e.image, e.imageSource, e.source]), [[bg, 'series-background', 'jikan'], [bg, 'series-background', 'jikan'], [bg, 'series-background', 'jikan']]);
+  const noBg = applyJikan([], jikan([jk(1)]), { upTo: 1, fillContent: true, backgroundImage: null });
+  check('no background available -> image and imageSource stay null', [noBg[0].image, noBg[0].imageSource], [null, null]);
+  const unset = applyJikan([], jikan([jk(1)]), { upTo: 1, fillContent: true });
+  check('backgroundImage option is optional', [unset[0].image, unset[0].imageSource], [null, null]);
+  const mixed = applyJikan([ep(1, { image: 'tvdb-1', imageSource: 'tvdb' })], jikan([jk(1), jk(2)]), { upTo: 2, fillContent: true, backgroundImage: bg });
+  check('a real provider episode keeps its own thumbnail', [mixed[0].image, mixed[0].imageSource], ['tvdb-1', 'tvdb']);
+  check('only the episode Jikan added gets the background', [mixed[1].image, mixed[1].imageSource], [bg, 'series-background']);
+  const noImage = applyJikan([ep(1)], jikan([jk(1)]), { upTo: 1, fillContent: true, backgroundImage: bg });
+  check('a provider episode without a thumbnail is NOT given the background', [noImage[0].image, noImage[0].imageSource ?? null], [null, null]);
+  const bounded = applyJikan([], jikan([jk(1), jk(2), jk(3), jk(4)]), { upTo: 2, fillContent: true });
+  check('nothing is added past the limit', numbers(bounded), [1, 2]);
+  const off = applyJikan([], jikan([jk(1), jk(2)]), { upTo: 2, fillContent: false });
+  check('fillContent off: no episodes are added', numbers(off), []);
+}
+
+console.log('jikanAdditionLimit');
+{
+  check('finished/other title: the confirmed total', jikanAdditionLimit({ airing: false, episodeProgress: null, expectedCount: 24 }), 24);
+  check('no total -> nothing may be added', jikanAdditionLimit({ airing: false, episodeProgress: null, expectedCount: null }), null);
+  check('airing: only what the feed says has aired', jikanAdditionLimit({ airing: true, episodeProgress: 5, expectedCount: null }), 5);
+  check('airing never goes past the total either', jikanAdditionLimit({ airing: true, episodeProgress: 30, expectedCount: 12 }), 12);
+  check('airing with a known total still stops at the feed', jikanAdditionLimit({ airing: true, episodeProgress: 5, expectedCount: 12 }), 5);
+  check('airing with no feed progress: nothing is added', jikanAdditionLimit({ airing: true, episodeProgress: null, expectedCount: 12 }), null);
 }
 
 console.log('estimateAiredDate');

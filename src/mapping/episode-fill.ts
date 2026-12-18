@@ -5,9 +5,15 @@ import type { MergedEpisode } from './merge.js';
  * unit-testable; merge.ts feeds it the cached provider data.
  *
  * Provider order for one episode record, first hit wins per field:
- *   1. the primary list (TVDB, else TMDB, else ani.zip)   -- source: 'provider'
- *   2. jikan-edge (MyAnimeList) for what is still blank   -- source: 'jikan'
- *   3. a generated placeholder, last resort, FINISHED only -- source: 'generated'
+ *   1. TVDB: the primary list when it has episodes
+ *   2. TMDB: the primary list when TVDB has none, otherwise it covers TVDB's blanks and
+ *      missing numbers (provider-gapfill.ts)
+ *   3. jikan-edge (MyAnimeList) for what is still blank or missing -- source: 'jikan'.
+ *      Jikan has no episode images, so an episode that exists only because of Jikan gets
+ *      the title's background artwork instead (imageSource: 'series-background').
+ *   4. a generated placeholder, last resort, FINISHED only -- source: 'generated'
+ *
+ * ani.zip is not an episode source.
  *
  * Every episode that is not plain provider data says so, so a reader can always
  * tell real data from filler and replace it when better data arrives (the whole
@@ -31,14 +37,35 @@ export type JikanData = {
   episodes: JikanEpisode[];
   /** false while pages are missing: a partial list never proves an episode is absent. */
   complete: boolean;
+  /** jikan-edge answered from an expired copy (MyAnimeList was unreachable when it was read). */
+  stale?: boolean;
 };
 
 export type EpisodeFillOptions = {
-  /** AniList's confirmed episode total, if any. */
-  expectedCount: number | null;
-  /** Fill blank fields and missing numbers from Jikan (FINISHED titles only). Flags are always applied. */
+  /**
+   * Highest episode number Jikan may ADD (see jikanAdditionLimit). null means nothing may be
+   * added; blank fields of episodes that already exist can still be filled.
+   */
+  upTo: number | null;
+  /** Fill blank fields and missing numbers from Jikan. Flags are always applied. */
   fillContent: boolean;
+  /** Thumbnail for episodes that only Jikan supplied (the title's background); null leaves them without one. */
+  backgroundImage?: string | null;
 };
+
+/**
+ * How far Jikan may add episodes.
+ *
+ * - An airing title: only up to what its feed says has aired (`episodeProgress`), and never past a
+ *   known total. With no progress at all nothing is added, so a show never runs ahead of its feed.
+ * - Anything else: the confirmed total (AniList's, else the catalog's / a complete Jikan list for
+ *   FINISHED titles), or null when there is none.
+ */
+export function jikanAdditionLimit(input: { airing: boolean; episodeProgress: number | null; expectedCount: number | null }): number | null {
+  if (!input.airing) return input.expectedCount;
+  if (input.episodeProgress === null) return null;
+  return input.expectedCount === null ? input.episodeProgress : Math.min(input.episodeProgress, input.expectedCount);
+}
 
 const MONTHS: Record<string, number> = {
   jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12
@@ -76,8 +103,9 @@ export function isPlaceholderTitle(title: string | null | undefined): boolean {
  *   two apart), so clients should only ever badge `true`. Episodes Jikan does
  *   not list stay `null`.
  * - fillContent: a blank title/overview/aired is filled from Jikan, and a
- *   number missing from the list is added when Jikan has it. Only for FINISHED
- *   titles, so an airing show never gains episodes ahead of its feed.
+ *   number missing from the list (1..upTo) is added when Jikan has it. This is
+ *   what covers a title for which neither TVDB nor TMDB has any episodes. An
+ *   added episode carries `backgroundImage` as its thumbnail, since Jikan has none.
  */
 export function applyJikan(episodes: MergedEpisode[], jikan: JikanData | null, options: EpisodeFillOptions): MergedEpisode[] {
   if (!jikan || jikan.episodes.length === 0) return episodes;
@@ -108,11 +136,11 @@ export function applyJikan(episodes: MergedEpisode[], jikan: JikanData | null, o
     return next;
   });
 
-  if (!options.fillContent || options.expectedCount === null) return out;
+  if (!options.fillContent || options.upTo === null) return out;
 
   const have = new Set(out.map((episode) => episode.number));
   const additions: MergedEpisode[] = [];
-  for (let number = 1; number <= options.expectedCount; number++) {
+  for (let number = 1; number <= options.upTo; number++) {
     if (have.has(number)) continue;
     const extra = byNumber.get(number);
     if (!extra) continue;
@@ -130,8 +158,9 @@ export function applyJikan(episodes: MergedEpisode[], jikan: JikanData | null, o
       overview: extra.synopsis,
       overviewEn: null,
       aired: extra.aired,
-      image: null,
-      imageSource: null,
+      // Jikan has no episode images: the title's background stands in, labelled as such.
+      image: options.backgroundImage ?? null,
+      imageSource: options.backgroundImage ? 'series-background' : null,
       titles: extra.titleJapanese ? { ja: extra.titleJapanese } : undefined,
       filler: extra.filler,
       recap: extra.recap,
@@ -141,10 +170,11 @@ export function applyJikan(episodes: MergedEpisode[], jikan: JikanData | null, o
   return [...out, ...additions].sort((a, b) => a.number - b.number);
 }
 
-function nearestProviderEpisode(episodes: MergedEpisode[], number: number): MergedEpisode | null {
+/** The closest REAL episode of the primary provider: anything added from elsewhere has numbering of its own. */
+export function nearestProviderEpisode(episodes: MergedEpisode[], number: number): MergedEpisode | null {
   let best: MergedEpisode | null = null;
   for (const episode of episodes) {
-    if (episode.source === 'jikan' || episode.source === 'generated') continue;
+    if (episode.source) continue;
     if (!best || Math.abs(episode.number - number) < Math.abs(best.number - number)) best = episode;
   }
   return best;
@@ -256,6 +286,6 @@ export function summariseEpisodesSource(episodes: MergedEpisode[]): EpisodesSour
   if (episodes.length === 0) return 'none';
   const generated = episodes.filter((episode) => episode.synthetic).length;
   if (generated === episodes.length) return 'generated';
-  const patched = episodes.filter((episode) => episode.synthetic || episode.source === 'jikan' || episode.filled).length;
+  const patched = episodes.filter((episode) => episode.synthetic || episode.source || episode.filled).length;
   return patched > 0 ? 'mixed' : 'provider';
 }

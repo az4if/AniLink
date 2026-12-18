@@ -64,6 +64,9 @@ export const Config = {
     // Fill blank fields / missing numbers of FINISHED titles from the Jikan cache.
     // Harmless while the cache is empty.
     fillFromJikan: (process.env.EPISODES_FILL_FROM_JIKAN ?? 'true').toLowerCase() === 'true',
+    // Cover blanks and missing numbers of the primary provider's list with the other
+    // providers' data (TVDB <- TMDB <- ani.zip). See mapping/provider-gapfill.ts.
+    fillFromProviders: (process.env.EPISODES_FILL_FROM_PROVIDERS ?? 'true').toLowerCase() === 'true',
     // Generate placeholder episodes (synthetic: true) for what no provider has.
     // Off by default: it changes the output of every finished title it applies to.
     placeholders: (process.env.GENERATE_PLACEHOLDER_EPISODES ?? 'false').toLowerCase() === 'true'

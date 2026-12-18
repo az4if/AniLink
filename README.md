@@ -51,8 +51,9 @@ For how this works internally, why it's built this way, and testing, see
    Each mapped entry first gets AniList validation metadata; it then uses
    TVDB when a TVDB ID exists, otherwise TMDB when mapped, and always ends
    with `api.ani.zip`. AniList and ani.zip need no API key. The pipeline
-   saves artwork from both providers, multilingual titles, provider-ID gap
-   fills, episode metadata, release dates, and relation/special references.
+   saves artwork from the providers, multilingual titles, provider-ID gap
+   fills, release dates, and relation/special references. Episodes come
+   from TVDB, then TMDB, then Jikan -- never ani.zip.
    It pauses for `INDEX_DELAY` seconds between entries, so run the first
    whole-catalog pass in the background.
 
@@ -130,6 +131,9 @@ For how this works internally, why it's built this way, and testing, see
 | `JIKAN_INDEX_DELAY` / `JIKAN_PAGE_DELAY` | `2` / `1.1` | Seconds between two titles / between the 100-episode pages of one title. jikan-edge allows 60 requests per minute per IP. |
 | `JIKAN_MAX_PAGES` | `60` | Most pages read per title (100 episodes each). A longer list is stored as incomplete, never silently cut. |
 | `JIKAN_SYNC_HOURS` / `JIKAN_FULL_SYNC_HOURS` | `12` / `720` | Scheduler cadence of the Jikan incremental / full pass. |
+| `EPISODES_FILL_FROM_PROVIDERS` | `true` | Cover blanks and missing numbers of the base provider's list with the other providers' data. See [How the providers cover each other](#how-the-providers-cover-each-other). |
+| `EPISODES_FILL_FROM_JIKAN` | `true` | Fill blanks and missing numbers of FINISHED titles from the Jikan cache. Filler/recap flags are always applied. |
+| `GENERATE_PLACEHOLDER_EPISODES` | `false` | Generate placeholder episodes (`synthetic: true`) for what no provider has. Off by default because it changes the output of every finished title it applies to. |
 | `ANILIST_API_URL` | `https://graphql.anilist.co` | AniList GraphQL endpoint for episode totals, release/air data, titles, and relations; no key required. |
 | `ANIME_LIST_MASTER_XML_URL` | Anime-Lists/anime-lists | Override to point at a fork/mirror. |
 | `FRIBB_JSON_URL` | Fribb/anime-lists | Same. |
@@ -235,12 +239,14 @@ that episode at all -- not an error. Specials aren't included -- see
 CONTRIBUTING.md for why.
 
 `episodes[].image` is the episode thumbnail and `episodes[].imageSource`
-says which provider it came from (`tvdb`, `tmdb`, `ani-zip`; `anilist` and
-`kitsu` are reserved for sources not wired up yet). The episode list itself
-always comes from one provider, but if that provider has no thumbnail for an
-episode, the same episode number's thumbnail from the next provider is used
-(order: tvdb, tmdb, ani-zip). If nobody has one, both fields are `null` --
-nothing is invented.
+says which provider it came from (`tvdb`, `tmdb`; `anilist` and `kitsu` are
+reserved for sources not wired up yet). The episode list itself always comes
+from one provider, but if that provider has no thumbnail for an episode, the
+same episode number's thumbnail from the next provider is used (order: tvdb,
+tmdb). Episodes that exist only because Jikan listed them have no real
+thumbnail; they carry the title's background image (TVDB's, else TMDB's) and
+`imageSource: "series-background"`, so a client can tell it from a real still.
+If nobody has an image, both fields are `null` -- nothing is invented.
 
 `trailers` holds links (not video files) from AniList, TMDB and TVDB, best
 first. `scope` is `entry` (AniList's own, or the mapped TMDB movie), `season`
@@ -303,6 +309,37 @@ made available under the
 attribution of both projects and applies share-alike terms to a database you
 redistribute -- check that against AniLink's own licence below if you expose
 this data publicly.
+
+## How the providers cover each other
+
+One title's episode list is built from **one base provider**, then the others
+cover its holes. Every provider's list is already in the same canonical
+(AniDB) episode numbers, so "episode 7" means the same episode everywhere.
+
+| Step | What it does | Marked as |
+| --- | --- | --- |
+| Base | TVDB when it **has episodes**, otherwise TMDB. A cached-but-empty TVDB record does not block TMDB. | -- |
+| Thumbnails | Per episode: TVDB, then TMDB. | `imageSource` |
+| TMDB (next to TVDB) | A blank title (`TBA` / `Episode 7` count as blank), overview or air date is taken from TMDB when it has it. A number TVDB lacks is added from TMDB. Its season/episode come from the nearest real episode of the base, never from TMDB's own numbering. | `filled.<field>` / `source: "tmdb"` |
+| Jikan (MyAnimeList) | Filler/recap flags on every episode it lists. Blanks and missing numbers are filled too, and when neither TVDB nor TMDB has episodes Jikan supplies the whole list. A FINISHED title is filled up to its total; an airing one only up to the aired-so-far count. Jikan has no thumbnails: episodes it adds get the title's background image. | `filler`, `recap`, `filled`, `source: "jikan"`, `imageSource: "series-background"` |
+| Placeholders | Last resort, FINISHED only, **off by default**. | `synthetic: true`, `source: "generated"` |
+
+Nothing a provider already has is ever replaced. How far the lists may grow or
+shrink is bounded by the episode total: AniList's, else (FINISHED titles only)
+the offline catalog's, then the size of a complete Jikan list. Only AniList's total may *cut* a list; a
+fallback total only limits what may be *added*, so a wrong catalog count can never
+drop real episodes. Airing shows never go past the aired-so-far count.
+`anilist.validation.expectedEpisodeCountSource` says which total was used.
+
+The provider pass fetches TMDB next to TVDB when a title has no TVDB id, TVDB
+could not be read, or the TVDB list is empty or shorter than the known total.
+Titles already processed are revisited by the next full pass
+(`POST /indexer/providers/full`) or, while airing, by every incremental pass.
+
+A title that none of TVDB/TMDB/AniList could supply still gets a
+document when the offline catalog knows it (title, poster, and with Jikan
+data its episodes). `providers` lists every source that contributed:
+`tvdb`, `tmdb`, `aniZip`, `anilist`, `catalog`, `jikan`.
 
 ## Safety checks on the sources
 

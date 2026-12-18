@@ -1,4 +1,4 @@
-import { fillEpisodeImages, fillMissingImagesWithBackground, pickBackgroundImage } from '../src/mapping/episode-images.js';
+import { fillEpisodeImages, fillMissingImagesWithBackground, fillMissingImagesWithNoImage, pickBackgroundImage } from '../src/mapping/episode-images.js';
 import type { Artwork } from '../src/mapping/artworks.js';
 
 let pass = 0;
@@ -135,6 +135,38 @@ console.log('fillMissingImagesWithBackground');
   check('does not mutate its input', [input[1].image, input[1].imageSource], [null, null]);
   const jikanAdded = fillMissingImagesWithBackground([{ number: 5, image: null as string | null, imageSource: null, source: 'jikan' }], bg);
   check('an episode that came from Jikan is covered too', [jikanAdded[0].image, jikanAdded[0].imageSource], [bg, 'series-background']);
+}
+
+console.log('fillMissingImagesWithNoImage');
+{
+  const bg = 'https://img/bg.jpg';
+  const noImage = 'https://no-image.example/NO_IMAGE_1080p.webp';
+  const input = [
+    { number: 1, image: 'tvdb-1' as string | null, imageSource: 'tvdb' as const },
+    { number: 2, image: bg as string | null, imageSource: 'series-background' as const },
+    { number: 3, image: null as string | null, imageSource: null },
+    { number: 4, image: '  ' as string | null, imageSource: null },
+    { number: 5, image: null as string | null, imageSource: null, synthetic: true }
+  ];
+  const out = fillMissingImagesWithNoImage(input, noImage);
+  check('a real still is untouched', [out[0].image, out[0].imageSource], ['tvdb-1', 'tvdb']);
+  check('a series background is untouched', [out[1].image, out[1].imageSource], [bg, 'series-background']);
+  check('an imageless episode gets the no-image url, labelled as such', [out[2].image, out[2].imageSource], [noImage, 'no-image']);
+  check('a whitespace-only image counts as missing', [out[3].image, out[3].imageSource], [noImage, 'no-image']);
+  check('generated placeholders are covered too', [out[4].image, out[4].imageSource], [noImage, 'no-image']);
+  check('other fields pass through', out[4].synthetic, true);
+  check('url unset (undefined) -> same list back', fillMissingImagesWithNoImage(input, undefined) === input, true);
+  check('url null -> same list back', fillMissingImagesWithNoImage(input, null) === input, true);
+  check('url empty -> same list back, image stays null', fillMissingImagesWithNoImage(input, '') === input, true);
+  check('url blank -> same list back', fillMissingImagesWithNoImage(input, '   ') === input, true);
+  check('does not mutate its input', [input[2].image, input[2].imageSource], [null, null]);
+  check('surrounding whitespace in the url is trimmed', fillMissingImagesWithNoImage([{ number: 1, image: null as string | null }], `  ${noImage}  `)[0].image, noImage);
+
+  // the full chain, in order: background first, no-image only for what is still empty
+  const chained = fillMissingImagesWithNoImage(fillMissingImagesWithBackground(input, bg), noImage);
+  check('chain with a background: nothing is left for no-image', chained.map((e) => e.imageSource), ['tvdb', 'series-background', 'series-background', 'series-background', 'series-background']);
+  const noBg = fillMissingImagesWithNoImage(fillMissingImagesWithBackground(input, null), noImage);
+  check('chain without a background: the imageless ones get no-image', noBg.map((e) => e.imageSource), ['tvdb', 'series-background', 'no-image', 'no-image', 'no-image']);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

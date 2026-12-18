@@ -12,7 +12,7 @@ import { buildTrailers } from './trailers.js';
 import { hashData } from './data-hash.js';
 import { applyJikan, fillPlaceholderOverviews, generatePlaceholders, jikanAdditionLimit, summariseEpisodesSource, type JikanData, type JikanEpisode } from './episode-fill.js';
 import { Config } from '../config.js';
-import { fillEpisodeImages, fillMissingImagesWithBackground, pickBackgroundImage, type EpisodeImageCandidate, type EpisodeImageSource } from './episode-images.js';
+import { fillEpisodeImages, fillMissingImagesWithBackground, fillMissingImagesWithNoImage, pickBackgroundImage, type EpisodeImageCandidate, type EpisodeImageSource } from './episode-images.js';
 import { fillFromOtherProviders, pickPrimaryIndex, resolveExpectedCount } from './provider-gapfill.js';
 
 type MappingDbRow = InferSelectModel<typeof schema.mapping>;
@@ -50,7 +50,7 @@ export type MergedEpisode = {
   overviewEn: string | null;
   aired: string | null;
   image: string | null;
-  /** Which provider the thumbnail in `image` came from ('series-background' = the title's background, not a real still); null when there is no image. */
+  /** Which provider the thumbnail in `image` came from ('series-background' = the title's background, 'no-image' = the NO_IMAGE_URL stand-in; neither is a real still); null when there is no image. */
   imageSource?: EpisodeImageSource | null;
   titles?: Record<string, string>;
   anidbEpisodeId?: number | null;
@@ -347,8 +347,13 @@ export async function remergeAnime(anidbId: number, freshTvdb?: TvdbSeriesData):
   //    placeholders have neither, TVDB/TMDB miss some images: the thumbnail falls back to the title's
   //    background (TVDB's, else TMDB's, imageSource 'series-background'); a placeholder carries the
   //    title's description. Real data is never replaced, and `synthetic`/`source` keep saying what is filler.
+  //    If even the background is missing, NO_IMAGE_URL (when set) is the very last resort
+  //    (imageSource 'no-image'); unset, those episodes keep `image: null`.
   const episodes = fillPlaceholderOverviews(
-    fillMissingImagesWithBackground(withPlaceholders, pickBackgroundImage([tvdb?.artworks, tmdb?.artworks])),
+    fillMissingImagesWithNoImage(
+      fillMissingImagesWithBackground(withPlaceholders, pickBackgroundImage([tvdb?.artworks, tmdb?.artworks])),
+      Config.episodes.noImageUrl
+    ),
     description
   );
   // Validation counts REAL episodes only: a list padded with placeholders must

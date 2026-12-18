@@ -8,6 +8,22 @@ function required(name: string, fallback?: string): string {
   return value;
 }
 
+/**
+ * NO_IMAGE_URL: the image an episode gets when nothing else is available (no real still and
+ * no series background). Unset/blank -> '' -> the feature is off and such episodes keep
+ * `image: null`. Anything that is not an absolute http(s) URL is ignored with a warning, so a
+ * typo can never put a broken value into every episode.
+ */
+function noImageUrlFromEnv(): string {
+  const value = (process.env.NO_IMAGE_URL ?? '').trim();
+  if (value === '') return '';
+  if (!/^https?:\/\/\S+$/i.test(value)) {
+    console.warn(`[config] NO_IMAGE_URL ignored: "${value}" is not an absolute http(s) URL`);
+    return '';
+  }
+  return value;
+}
+
 export const Config = {
   databaseUrl: required('DATABASE_URL'),
   port: Number(process.env.PORT ?? 3000),
@@ -69,7 +85,10 @@ export const Config = {
     fillFromProviders: (process.env.EPISODES_FILL_FROM_PROVIDERS ?? 'true').toLowerCase() === 'true',
     // Generate placeholder episodes (synthetic: true) for what no provider has.
     // Off by default: it changes the output of every finished title it applies to.
-    placeholders: (process.env.GENERATE_PLACEHOLDER_EPISODES ?? 'false').toLowerCase() === 'true'
+    placeholders: (process.env.GENERATE_PLACEHOLDER_EPISODES ?? 'false').toLowerCase() === 'true',
+    // Last resort for an episode's thumbnail, after its own provider, the other provider and the
+    // series background: this URL (imageSource 'no-image'). '' = not set = no image, as before.
+    noImageUrl: noImageUrlFromEnv()
   },
 
   // Delay after each single "ask this provider for one anime's episode

@@ -10,7 +10,8 @@ import type { MergedEpisode } from './merge.js';
  *      missing numbers (provider-gapfill.ts)
  *   3. jikan-edge (MyAnimeList) for what is still blank or missing -- source: 'jikan'.
  *      Jikan has no episode images; the merge gives every imageless episode the title's
- *      background afterwards (fillMissingImagesWithBackground, imageSource: 'series-background').
+ *      background afterwards (fillMissingImagesWithBackground, imageSource: 'series-background'),
+ *      and when there is no background either, NO_IMAGE_URL if set (imageSource: 'no-image').
  *   4. a generated placeholder, last resort, FINISHED only -- source: 'generated'
  *
  * ani.zip is not an episode source.

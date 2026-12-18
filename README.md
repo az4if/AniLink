@@ -134,6 +134,7 @@ For how this works internally, why it's built this way, and testing, see
 | `EPISODES_FILL_FROM_PROVIDERS` | `true` | Cover blanks and missing numbers of the base provider's list with the other providers' data. See [How the providers cover each other](#how-the-providers-cover-each-other). |
 | `EPISODES_FILL_FROM_JIKAN` | `true` | Fill blanks and missing numbers of FINISHED titles from the Jikan cache. Filler/recap flags are always applied. |
 | `GENERATE_PLACEHOLDER_EPISODES` | `false` | Generate placeholder episodes (`synthetic: true`) for what no provider has. Off by default because it changes the output of every finished title it applies to. |
+| `NO_IMAGE_URL` | *(unset)* | Absolute http(s) URL used as the thumbnail of an episode that has no real still **and** no series background (placeholders and Jikan-only episodes included), with `imageSource: "no-image"`. Unset or empty: such episodes keep `image: null`. |
 | `ANILIST_API_URL` | `https://graphql.anilist.co` | AniList GraphQL endpoint for episode totals, release/air data, titles, and relations; no key required. |
 | `ANIME_LIST_MASTER_XML_URL` | Anime-Lists/anime-lists | Override to point at a fork/mirror. |
 | `FRIBB_JSON_URL` | Fribb/anime-lists | Same. |
@@ -246,7 +247,9 @@ same episode number's thumbnail from the next provider is used (order: tvdb,
 tmdb). An episode that still has none -- Jikan has no episode images at all,
 and TVDB/TMDB miss some -- carries the title's background image (TVDB's, else
 TMDB's) and `imageSource: "series-background"`, so a client can tell it from a
-real still. If there is no background either, both fields are `null` --
+real still. If there is no background either, the `NO_IMAGE_URL` env var is the
+last resort: when it is set, the episode gets that URL with
+`imageSource: "no-image"`; when it is not, both fields are `null` --
 nothing is invented. Generated placeholders (off by default) get this too, and
 carry the title's description as their `overview`; they stay marked
 `synthetic: true`.
@@ -326,6 +329,7 @@ cover its holes. Every provider's list is already in the same canonical
 | TMDB (next to TVDB) | A blank title (`TBA` / `Episode 7` count as blank), overview or air date is taken from TMDB when it has it. A number TVDB lacks is added from TMDB. Its season/episode come from the nearest real episode of the base, never from TMDB's own numbering. | `filled.<field>` / `source: "tmdb"` |
 | Jikan (MyAnimeList) | Filler/recap flags on every episode it lists. Blanks and missing numbers are filled too, and when neither TVDB nor TMDB has episodes Jikan supplies the whole list. A FINISHED title is filled up to its total; an airing one only up to the aired-so-far count. Jikan has no thumbnails (see the next row). | `filler`, `recap`, `filled`, `source: "jikan"` |
 | Background image | Last link of the thumbnail chain: every episode still without an image gets the title's background (TVDB's, else TMDB's). | `imageSource: "series-background"` |
+| No-image URL | Very last link, only when `NO_IMAGE_URL` is set: an episode that still has no image (no still, no background) gets that URL. | `imageSource: "no-image"` |
 | Placeholders | Last resort, FINISHED only, **off by default**. They get the title's description and the background image above, so they are never blank. Title: `Movie: <name>` for a MOVIE, otherwise `Episode <n> - <name>`; `title` carries the Japanese name and `titleEn` the English one. | `synthetic: true`, `source: "generated"` |
 
 Nothing a provider already has is ever replaced. How far the lists may grow or

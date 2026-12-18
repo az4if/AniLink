@@ -8,13 +8,16 @@ import type { Artwork } from './artworks.js';
  *   still for (Jikan has no episode images at all, and TVDB/TMDB miss some)
  *   carries the title's background artwork instead (TVDB's, else TMDB's).
  *   Clients that want to treat it differently from a real still can key on this value.
+ * - `no-image`: NOT a thumbnail either. The very last resort: an episode that still has
+ *   nothing -- no real still and no series background (placeholders included) -- gets the
+ *   deployment's NO_IMAGE_URL. Only produced when that env var is set.
  * - `anilist` / `kitsu` are reserved for sources that are not wired up yet
  *   (AniList `streamingEpisodes`, Kitsu `/anime/{id}/episodes`); nothing
  *   produces them today, so adding them later is not a response-shape change.
  *
  * ani.zip is deliberately not a source of episode data any more.
  */
-export type EpisodeImageSource = 'tvdb' | 'tmdb' | 'anilist' | 'kitsu' | 'series-background';
+export type EpisodeImageSource = 'tvdb' | 'tmdb' | 'anilist' | 'kitsu' | 'series-background' | 'no-image';
 
 /** One provider's episode list, tagged with who it is. */
 export type EpisodeImageCandidate<T extends EpisodeImageLike> = {
@@ -117,8 +120,25 @@ type BackgroundFillable = { image: string | null; imageSource?: EpisodeImageSour
  * - With no background, the list comes back unchanged (same array) -- nothing is invented.
  */
 export function fillMissingImagesWithBackground<T extends BackgroundFillable>(episodes: T[], background: string | null): T[] {
-  if (!hasImage(background)) return episodes;
-  return episodes.map((episode) =>
-    hasImage(episode.image) ? episode : { ...episode, image: background, imageSource: 'series-background' as const }
-  );
+  return fillMissingImages(episodes, background, 'series-background');
+}
+
+/**
+ * The very last link of the thumbnail chain: every episode that STILL has no image (no real
+ * still, and no series background to fall back on) gets `noImageUrl`, labelled `no-image`.
+ * Order overall: own provider -> the other provider -> background -> NO_IMAGE_URL -> null.
+ *
+ * - Episodes that already have an image -- real or background -- are returned as they are.
+ * - Generated placeholders are covered too.
+ * - With no URL (NO_IMAGE_URL unset or blank) the list comes back unchanged (same array),
+ *   so a deployment without the env var behaves exactly as before.
+ */
+export function fillMissingImagesWithNoImage<T extends BackgroundFillable>(episodes: T[], noImageUrl: string | null | undefined): T[] {
+  return fillMissingImages(episodes, noImageUrl ?? null, 'no-image');
+}
+
+function fillMissingImages<T extends BackgroundFillable>(episodes: T[], url: string | null, source: 'series-background' | 'no-image'): T[] {
+  if (!hasImage(url)) return episodes;
+  const image = url.trim();
+  return episodes.map((episode) => (hasImage(episode.image) ? episode : { ...episode, image, imageSource: source }));
 }
